@@ -52,7 +52,7 @@ function sprite(text, color, w = 256, h = 64) {
   const g = cv.getContext("2d");
   g.clearRect(0, 0, w, h);
   g.fillStyle = color;
-  g.font = `700 ${Math.floor(h * 0.62)}px 'Sora','WenQuanYi Micro Hei','Droid Sans Fallback',sans-serif`;
+  g.font = `700 ${Math.floor(h * 0.62)}px 'Sora','Noto Sans TC','Noto Sans SC','PingFang TC','Microsoft JhengHei',sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(text, w / 2, h / 2 + 2);

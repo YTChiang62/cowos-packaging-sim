@@ -96,11 +96,31 @@ function baysOf(flow) {
   return seen;
 }
 
+function parksOf(flow) {
+  const seen = [];
+  for (const step of flow) {
+    const id = String(step.module || step.bay || "").toUpperCase();
+    if (id && !seen.includes(id)) seen.push(id);
+  }
+  return seen;
+}
+
+/** M1–M5 when the parks are a contiguous run, otherwise the parks this route actually enters. */
+export function parkSpan(parks) {
+  const ids = (parks || []).map((id) => String(id).toUpperCase());
+  const nums = ids.map((id) => Number(String(id).replace(/[^0-9]/g, "")));
+  const run = ids.length > 1 && nums.every((n, i) => Number.isFinite(n) && (i === 0 || n === nums[i - 1] + 1));
+  return run ? `${ids[0]}–${ids[ids.length - 1]}` : ids.join(" · ");
+}
+
 function product(spec) {
   const flow = spec.flow;
   return {
     ...spec,
     steps: flow.length,
+    modules: new Set(flow.map((step) => step.module).filter(Boolean)).size,
+    stages: new Set(flow.map((step) => step.stage).filter(Boolean)).size,
+    parks: parksOf(flow),
     toolsUsed: new Set(flow.map((step) => step.tool)).size,
     bays: baysOf(flow),
     recipe(id) {

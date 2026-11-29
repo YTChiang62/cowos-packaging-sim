@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { presentChip } from "./ops.js";
 import { PARKS } from "./route.js";
 
-const FAMILY = "'Sora','WenQuanYi Micro Hei','Droid Sans Fallback','Noto Sans CJK TC','Microsoft JhengHei',sans-serif";
+const FAMILY = "'Sora','Noto Sans TC','Noto Sans SC','PingFang TC','Microsoft JhengHei',sans-serif";
 
 const BAY_ANCHOR = Object.fromEntries(PARKS.map((park) => [park.id, { x: park.x, z: -16 }]));
 
@@ -54,32 +54,38 @@ function fit(g, text, px, weight, maxWidth) {
   return size;
 }
 
-function paint(sprite, spec) {
+function paint(sprite, spec, plate) {
   const cv = sprite.userData.canvas;
   const g = sprite.userData.ctx;
+  const face = plate || {
+    fill: "rgba(255,252,247,0.94)",
+    title: "#1a2420",
+    sub: "#3e4e48",
+    edge: "rgba(26,36,32,0.28)",
+  };
   const second = !!(spec.showAlarm || spec.showQueue || spec.reason);
   const plateH = second ? 360 : 210;
   if (cv.height !== plateH) cv.height = plateH;
   g.clearRect(0, 0, cv.width, cv.height);
-  g.fillStyle = "rgba(7,16,22,0.94)";
+  g.fillStyle = face.fill;
   roundRect(g, 14, 12, cv.width - 28, plateH - 24, 36);
   g.fill();
   g.lineWidth = 10;
-  g.strokeStyle = spec.showAlarm ? "#ff6b7a" : (spec.accent || "#d3925a");
+  g.strokeStyle = spec.showAlarm ? "#ff6b7a" : spec.showQueue ? "#f0c14b" : (face.edge || "rgba(26,36,32,0.28)");
   g.stroke();
 
   g.textBaseline = "middle";
   const titleY = second ? 118 : plateH / 2;
   g.textAlign = "left";
   fit(g, spec.title, second ? 76 : 88, 700, spec.showLoad ? 600 : 920);
-  g.fillStyle = "#f4faf8";
+  g.fillStyle = face.title;
   g.fillText(spec.title, 48, titleY);
 
   if (spec.showLoad) {
     const label = `${spec.load}%`;
     g.textAlign = "right";
     fit(g, label, second ? 80 : 92, 700, 300);
-    g.fillStyle = spec.showAlarm ? "#ffb4bc" : spec.load >= 80 ? "#f0c14b" : "#8dffe4";
+    g.fillStyle = spec.showAlarm ? "#ff6b7a" : spec.load >= 80 ? "#f0c14b" : face.title;
     g.fillText(label, cv.width - 48, titleY);
   }
 
@@ -93,7 +99,7 @@ function paint(sprite, spec) {
       g.arc(x + 16, metaY, 16, 0, Math.PI * 2);
       g.fill();
       fit(g, spec.alarmLabel, 58, 650, 320);
-      g.fillStyle = "#ffd4d8";
+      g.fillStyle = face.title;
       g.fillText(spec.alarmLabel, x + 44, metaY);
       x += 44 + g.measureText(spec.alarmLabel).width + 32;
     }
@@ -105,7 +111,7 @@ function paint(sprite, spec) {
     }
     if (spec.reason) {
       fit(g, spec.reason, 40, 500, Math.max(80, cv.width - x - 48));
-      g.fillStyle = "#d5e2e4";
+      g.fillStyle = face.sub || face.title;
       g.fillText(spec.reason, x, metaY);
     }
   }
@@ -124,6 +130,11 @@ export class OpsView {
     this.layers = null;
     this.tFn = (key) => key;
     this.toolAnchor = new Map();
+    this.plate = null;
+  }
+
+  setPlate(plate) {
+    this.plate = plate || null;
   }
 
   setAnchors(tools) {
@@ -235,6 +246,7 @@ export class OpsView {
       chip.bay || "",
       nearby,
       this._layerKey || "",
+      this.plate?.fill || "",
     ].join("|");
     const richBand = !!(chip.kind === "tool" && nearby && nearby === chip.id);
     const band = `${this._band || "m"}${richBand ? "r" : ""}`;
@@ -257,7 +269,7 @@ export class OpsView {
       if (sig !== entry.sig) {
         entry.sig = sig;
         entry.rich = spec.rich;
-        paint(entry.sprite, spec);
+        paint(entry.sprite, spec, this.plate);
       }
     }
     entry.band = band;

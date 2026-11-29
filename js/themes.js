@@ -9,10 +9,25 @@ export const THEME_IDS = ["light", "neutral", "dark"];
 export const DEFAULT_THEME = "light";
 export const THEME_STORAGE_KEY = "apex3d-theme";
 
-const LABEL = {
-  fill: "rgba(6,14,18,0.92)",
+const LABEL_DARK = {
+  fill: "rgba(8,16,20,0.92)",
   title: "#f4faf8",
   sub: "#d5e2e4",
+  edge: "rgba(232,236,234,0.35)",
+};
+
+const LABEL_LIGHT = {
+  fill: "rgba(255,252,247,0.94)",
+  title: "#1a2420",
+  sub: "#3e4e48",
+  edge: "rgba(26,36,32,0.28)",
+};
+
+const LABEL_NEUTRAL = {
+  fill: "rgba(244,246,247,0.94)",
+  title: "#1a2226",
+  sub: "#46545a",
+  edge: "rgba(26,34,38,0.28)",
 };
 
 /** v5 dark scene, kept as an explicit option. */
@@ -78,7 +93,7 @@ const DARK = {
     plenum: 0x1a3036,
     glass: 0x7fdad0,
   },
-  label: LABEL,
+  label: LABEL_DARK,
 };
 
 const NEUTRAL = {
@@ -143,7 +158,7 @@ const NEUTRAL = {
     plenum: 0xc5d0d4,
     glass: 0xc5ddd8,
   },
-  label: LABEL,
+  label: LABEL_NEUTRAL,
 };
 
 const LIGHT = {
@@ -213,7 +228,7 @@ const LIGHT = {
     plenum: 0xd5e6ea,
     glass: 0xd5ebe4,
   },
-  label: LABEL,
+  label: LABEL_LIGHT,
 };
 
 export const THEMES = {
@@ -507,6 +522,8 @@ export function applyTheme(plant, id, storage) {
       rec.label?.userData?.setPlate?.(palette.label);
     }
   }
+
+  plant.opsView?.setPlate?.(palette.label);
 
   markDocument(plant, themeId);
   plant.refreshPlaceTags?.();

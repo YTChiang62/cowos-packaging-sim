@@ -29,11 +29,11 @@
       </svg>
       <div>
         <div class="brand-name">APEX-3D</div>
-        <div class="brand-sub" data-i18n="brandSub">封装试点线 · 培训原型</div>
+        <div class="brand-sub" data-i18n="brandSub">封裝試點線 · 培訓原型</div>
         <div class="hdr-product" id="hdr-product" data-i18n="hdrNoLot">尚未開批</div>
       </div>
     </div>
-    <p class="tagline" data-i18n="tagline">CoWoS 类 Chip-on-Wafer-on-Substrate 走站训练 · 建议非指令，不写回任何产线系统</p>
+    <p class="tagline" data-i18n="tagline">CoWoS-S 培訓路線 · 5 個模組、18 段、86 步。參數是公開參考模板的行業典型值，僅供培訓，不是量產配方。這裡不是台積電廠房。</p>
     <div class="top-actions">
       <div class="seg" role="group" aria-label="Role">
         <button type="button" data-role="MFG" aria-pressed="true">MFG</button>
@@ -45,66 +45,68 @@
   </header>
 
   <aside class="lot-dock panel is-hud-hidden" id="lot-dock">
-    <div class="kicker" data-i18n="lotKicker">当前批次</div>
+    <p class="lot-empty" id="lot-empty" data-i18n="lotEmpty">這條線還沒有開批。</p>
+    <div id="lot-body" hidden>
+    <div class="kicker" data-i18n="lotKicker">當前批次</div>
     <div class="lot-head">
       <div>
-        <p class="lot-id" id="lot-id">—</p>
-        <p class="product-name" id="lot-product">—</p>
+        <p class="lot-id" id="lot-id"></p>
+        <p class="product-name" id="lot-product"></p>
       </div>
       <span class="badge badge-QUEUE" id="lot-status">QUEUE</span>
     </div>
     <dl class="meta-grid">
       <div class="meta span2">
         <dt data-i18n="metaStep">工步</dt>
-        <dd id="lot-step">—</dd>
+        <dd id="lot-step"></dd>
       </div>
       <div class="meta">
-        <dt data-i18n="metaTool">机台</dt>
-        <dd class="mono" id="lot-tool">—</dd>
+        <dt data-i18n="metaTool">機台</dt>
+        <dd class="mono" id="lot-tool"></dd>
       </div>
       <div class="meta">
         <dt data-i18n="metaYield">終測分級</dt>
-        <dd id="lot-yield">—</dd>
+        <dd id="lot-yield"></dd>
       </div>
       <div class="meta">
-        <dt data-i18n="metaCarrier">载具</dt>
-        <dd id="lot-carrier">—</dd>
+        <dt data-i18n="metaCarrier">載具</dt>
+        <dd id="lot-carrier"></dd>
       </div>
       <div class="meta">
         <dt data-i18n="metaRecipe">配方</dt>
-        <dd class="mono" id="lot-recipe">—</dd>
+        <dd class="mono" id="lot-recipe"></dd>
       </div>
-      <div class="meta span2">
+      <div class="meta span2" id="lot-params-block" hidden>
         <dt data-i18n="metaParams">配方參數</dt>
         <dd class="params" id="lot-params"></dd>
       </div>
       <div class="meta span2">
         <dt data-i18n="metaMorph">產品形態</dt>
-        <dd id="lot-morph">—</dd>
+        <dd id="lot-morph"></dd>
       </div>
-      <div class="meta span2">
+      <div class="meta span2" id="lot-narration-block" hidden>
         <dt data-i18n="narrationLabel">語音說明</dt>
         <dd id="lot-narration" class="lot-narration"></dd>
       </div>
       <div class="meta span2">
-        <dt data-i18n="metaSites">站点良品</dt>
-        <dd id="lot-sites">—</dd>
+        <dt data-i18n="metaSites">站點良品</dt>
+        <dd id="lot-sites"></dd>
       </div>
     </dl>
     <div class="stepper">
       <button type="button" class="ghost-btn" id="btn-prev" data-i18n="btnPrev">上一拍</button>
-      <button type="button" class="primary-btn" id="btn-advance" data-i18n="btnAdvance">推进本站</button>
+      <button type="button" class="primary-btn" id="btn-advance" data-i18n="btnAdvance">推進本工步</button>
       <button type="button" class="ghost-btn" id="btn-replay" data-i18n="btnReplay">重播本站</button>
     </div>
     <div class="toggle-row">
-      <span data-i18n="modeLabel">推进方式</span>
+      <span data-i18n="modeLabel">推進方式</span>
       <div class="seg" role="group">
         <button type="button" data-mode="station" aria-pressed="true" data-i18n="modeStation">整站</button>
         <button type="button" data-mode="beat" aria-pressed="false" data-i18n="modeBeat">逐步 MES</button>
       </div>
     </div>
     <div class="speed-row">
-      <span data-i18n="speedLabel">节奏</span>
+      <span data-i18n="speedLabel">節奏</span>
       <div class="seg" role="group">
         <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
         <button type="button" data-speed="1" aria-pressed="true">1×</button>
@@ -113,9 +115,9 @@
       </div>
     </div>
     <div class="toggle-row">
-      <span data-i18n="autoLabel">自动走线</span>
+      <span data-i18n="autoLabel">自動走線</span>
       <div class="seg">
-        <button type="button" id="btn-auto" aria-pressed="false" data-i18n="autoOff">关闭</button>
+        <button type="button" id="btn-auto" aria-pressed="false" data-i18n="autoOff">關閉</button>
       </div>
     </div>
     <div class="toggle-row">
@@ -124,8 +126,8 @@
         <button type="button" id="btn-voice" data-voice-toggle aria-pressed="true" data-i18n="voiceOn">開</button>
       </div>
     </div>
-    <div class="genealogy">
-      <div class="kicker" data-i18n="genKicker">站点谱系</div>
+    <div class="genealogy" id="lot-genealogy-block" hidden>
+      <div class="kicker" data-i18n="genKicker">站點譜系</div>
       <ul class="gen-list" id="genealogy"></ul>
     </div>
     <div class="dispatch-row">
@@ -136,7 +138,8 @@
       </div>
     </div>
     <button type="button" class="ghost-btn" id="btn-clear-assist-lot" hidden data-i18n="btnClearAssist">解除輔助</button>
-    <p class="help-hint" data-i18n="helpHint">空白键推进 · F 跟随批次 · 1 总览 · 点击机台查看配方。此为培训原型，不连接真实 MES。</p>
+    <p class="help-hint" data-i18n="helpHint">空白鍵推進 · R 重播 · 流程列是模組 → 工序段 → 工步。參數是公開參考模板的行業典型值，僅供培訓，不是量產配方。這裡不是台積電廠房。</p>
+    </div>
   </aside>
 
   <div class="radio-dock panel" id="radio-dock"><div id="radio-body"></div></div>
@@ -149,47 +152,47 @@
 
   <aside class="tool-dock panel" id="tool-dock">
     <div class="tool-name-row">
-      <div class="kicker" data-i18n="toolKicker">机台</div>
+      <div class="kicker" data-i18n="toolKicker">機台</div>
       <button type="button" class="close-x" id="tool-close" aria-label="Close">×</button>
-      <h2 id="tool-name">—</h2>
+      <h2 id="tool-name"></h2>
     </div>
     <dl class="meta-grid">
       <div class="meta span2">
         <dt data-i18n="toolGroup">區域</dt>
-        <dd id="tool-group">—</dd>
+        <dd id="tool-group"></dd>
       </div>
       <div class="meta">
         <dt data-i18n="toolState">狀態</dt>
-        <dd id="tool-state">—</dd>
+        <dd id="tool-state"></dd>
       </div>
       <div class="meta">
         <dt data-i18n="toolCarrier">靠港載具</dt>
-        <dd id="tool-carrier">—</dd>
+        <dd id="tool-carrier"></dd>
       </div>
       <div class="meta span2">
         <dt data-i18n="toolMorph">形態</dt>
-        <dd id="tool-morph">—</dd>
+        <dd id="tool-morph"></dd>
       </div>
       <div class="meta span2">
         <dt data-i18n="toolHold">開立 HOLD</dt>
-        <dd id="tool-hold">—</dd>
+        <dd id="tool-hold"></dd>
       </div>
       <div class="meta">
         <dt data-i18n="metaRecipe">配方</dt>
-        <dd class="mono" id="tool-recipe">—</dd>
+        <dd class="mono" id="tool-recipe"></dd>
       </div>
-      <div class="meta span2">
+      <div class="meta span2" id="tool-params-block" hidden>
         <dt data-i18n="metaParams">配方參數</dt>
         <dd class="params" id="tool-params"></dd>
       </div>
       <div class="meta">
-        <dt data-i18n="toolLot">在制批</dt>
-        <dd class="mono" id="tool-lot">—</dd>
+        <dt data-i18n="toolLot">在製批</dt>
+        <dd class="mono" id="tool-lot"></dd>
       </div>
     </dl>
     <p class="tool-contract" id="tool-contract"></p>
     <button type="button" class="ghost-btn" id="btn-clear-assist" hidden data-i18n="btnClearAssist">解除輔助</button>
-    <button type="button" class="ghost-btn" id="btn-jump-tool" data-i18n="btnJumpTool">镜头跳至本站</button>
+    <button type="button" class="ghost-btn" id="btn-jump-tool" data-i18n="btnJumpTool">鏡頭跳至本站</button>
   </aside>
 
   <aside class="facility-dock panel is-hud-hidden" id="facility-dock">
@@ -309,18 +312,39 @@
     <button type="button" id="btn-cam-tool" data-i18n="camTool">看當前站</button>
   </div>
 
-  <footer class="disclaimer" data-i18n="disclaimer">
-    CoWoS 为先进封装工艺族之通称。本站为虚构培训原型（APEX-3D 封装试点线），非任何真实晶圆厂或原厂产品之数字孪生，亦不会写回实际 MES / ERP。
-  </footer>
+  <footer class="disclaimer" data-i18n="disclaimer">CoWoS 為先進封裝工藝族之通稱。本站為虛構培訓原型（APEX-3D 封裝試點線），非任何真實晶圓廠或原廠產品之數位雙生，亦不會寫回實際 MES / ERP。</footer>
 
   <div class="overlay catalog-layer" id="start-layer">
     <div class="sheet panel catalog-sheet">
-      <div id="catalog-list"></div>
-      <div id="catalog-brief" hidden>
+      <h1 id="start-title" data-i18n="catalogTitle">在封裝試點線開一批</h1>
+      <p class="lede" id="start-lede" data-i18n="catalogLede">廠區看得到。選定產品之後，這批只走那一條流程。</p>
+      <div id="catalog-list">
+        <button type="button" class="catalog-card" data-product="HBX-100" aria-pressed="true">
+          <strong>HBX-100 中介層封裝</strong>
+          <span>中介層、KGD、載板與錫球。可執行工步走完 M1 到 M5。</span>
+          <span class="catalog-facts"><em>5 個模組</em><em>18 段</em><em>86 步</em><em>M1–M5</em></span>
+        </button>
+        <button type="button" class="catalog-card" data-product="HBX-240" aria-pressed="false">
+          <strong>HBX-240 高帶寬存儲堆疊</strong>
+          <span>同一條骨幹，配方收得更緊。KGD 更多，對位和翹曲更緊，錫球、終測程式和印字不同。</span>
+          <span class="catalog-facts"><em>5 個模組</em><em>18 段</em><em>86 步</em><em>M1–M5</em></span>
+        </button>
+        <button type="button" class="catalog-card" data-product="HBX-S12" aria-pressed="false">
+          <strong>HBX-S12 單晶粒基板封裝</strong>
+          <span>單晶粒上載板。跳過 M1 中介層製備和 M3 CoW。</span>
+          <span class="catalog-facts"><em>3 個模組</em><em>8 段</em><em>21 步</em><em>M2 · M4 · M5</em></span>
+        </button>
       </div>
+      <div id="catalog-brief" hidden></div>
       <div id="start-options">
         <span class="field-label" data-i18n="scenarioLabel">本班情景</span>
-        <div class="choice-row" id="scenario-row"></div>
+        <div class="choice-row" id="scenario-row">
+          <button type="button" class="choice" data-scenario="first" aria-pressed="true">首批</button>
+          <button type="button" class="choice" data-scenario="kgd">KGD 缺料</button>
+          <button type="button" class="choice" data-scenario="overlay">鍵合偏移</button>
+          <button type="button" class="choice" data-scenario="warpage">翹曲</button>
+          <button type="button" class="choice" data-scenario="pause">天車暫停</button>
+        </div>
         <span class="field-label" data-i18n="intensityLabel">本次跑程問題</span>
         <div class="choice-row" id="intensity-row">
           <button type="button" class="choice" data-intensity="none" data-i18n="intNone">無</button>
@@ -333,7 +357,7 @@
           <button type="button" class="choice" data-start-role="EE">EE</button>
           <button type="button" class="choice" data-start-role="PE">PE</button>
         </div>
-        <button type="button" class="primary-btn" id="btn-start" data-i18n="btnStart" disabled>開立訓練批</button>
+        <button type="button" class="primary-btn" id="btn-start" data-i18n="btnStart">開立訓練批</button>
       </div>
     </div>
   </div>
@@ -342,15 +366,15 @@
     <div class="sheet panel run-sheet">
       <div class="kicker">APEX-3D</div>
       <h1 data-i18n="runTitle">這一批怎麼走</h1>
-      <p class="lede" data-i18n="runLede">先選定。自動走線會一路走到包裝；逐步則做完當前工步就停。</p>
+      <p class="lede" data-i18n="runLede">先選定。自動走線會一路走到包裝；逐步則做完當前工步（含等天車靠港）就停。</p>
       <div class="run-choices">
         <button type="button" class="choice run-choice" id="btn-run-auto">
           <strong data-i18n="runAuto">一次自動跑完</strong>
-          <small data-i18n="runAutoHint">打開現有的自動走線。</small>
+          <small data-i18n="runAutoHint">打開現有的自動走線，含靠港後才加工。HOLD 仍會停下來等你。</small>
         </button>
         <button type="button" class="choice run-choice" id="btn-run-step">
           <strong data-i18n="runStep">逐步推進</strong>
-          <small data-i18n="runStepHint">做完這一站後等待。</small>
+          <small data-i18n="runStepHint">自動走線保持關閉。空白鍵或「推進本工步」做完這一站後等待。</small>
         </button>
       </div>
     </div>
@@ -362,7 +386,7 @@
       <h1 id="hold-title">—</h1>
       <p class="hold-sym" id="hold-sym">—</p>
       <p class="hold-phase" id="hold-phase"></p>
-      <div class="field-label" data-i18n="ocapLabel">OCAP 处置</div>
+      <div class="field-label" data-i18n="ocapLabel">OCAP 處置</div>
       <div class="ocap" id="hold-actions"></div>
     </div>
   </div>
@@ -370,7 +394,7 @@
   <div class="overlay" id="done-layer" hidden>
     <div class="sheet panel">
       <div class="kicker" data-i18n="doneKicker">跑程完成</div>
-      <h1 id="done-title" data-i18n="doneTitle">训练批已包装出货</h1>
+      <h1 id="done-title" data-i18n="doneTitle">訓練批已入盤</h1>
       <p class="lede" id="done-summary"></p>
       <div class="aar" id="done-review">
         <div class="kicker" data-i18n="aarKicker">復盤</div>
@@ -381,7 +405,7 @@
         <p id="aar-yield"></p>
         <div class="ops-stats" id="aar-stats"></div>
       </div>
-      <button type="button" class="primary-btn" id="btn-restart" data-i18n="btnRestart">再开一批</button>
+      <button type="button" class="primary-btn" id="btn-restart" data-i18n="btnRestart">再開一批</button>
     </div>
   </div>
 

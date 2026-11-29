@@ -2,7 +2,7 @@
  * Contract and morphology checks that do not need WebGL.
  * Run: node --experimental-detect-module test/acceptance.mjs
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { BEATS, Session } from "../js/mes.js";
 import {
   DOCK_REQUIREMENTS,
@@ -45,7 +45,7 @@ import {
   toolSolid,
   wallSolids,
 } from "../js/walk.js";
-import { productById } from "../js/catalog.js";
+import { parkSpan, productById } from "../js/catalog.js";
 import { moduleById, stageById } from "../js/route.js";
 import {
   FALLBACK_READ_SEC,
@@ -2526,6 +2526,156 @@ check(
       t("zh-TW", "voiceLabel") === "語音" &&
       t("en", "voiceOn") === "On"
   );
+}
+
+{
+  function cssBlock(css, selector) {
+    const at = css.indexOf(selector);
+    if (at < 0) return "";
+    const start = css.indexOf("{", at);
+    let depth = 0;
+    for (let i = start; i < css.length; i += 1) {
+      if (css[i] === "{") depth += 1;
+      else if (css[i] === "}") {
+        depth -= 1;
+        if (depth === 0) return css.slice(start + 1, i);
+      }
+    }
+    return "";
+  }
+  function decl(block, name) {
+    const matched = block.match(new RegExp(`--${name}\\s*:\\s*([^;]+)`));
+    return matched ? matched[1].trim() : "";
+  }
+  function colorLuma(color) {
+    const hex = String(color).match(/#([0-9a-fA-F]{6})/);
+    let r;
+    let g;
+    let b;
+    if (hex) {
+      const n = parseInt(hex[1], 16);
+      r = (n >> 16) & 255;
+      g = (n >> 8) & 255;
+      b = n & 255;
+    } else {
+      const rgb = String(color).match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+      if (!rgb) return null;
+      r = Number(rgb[1]);
+      g = Number(rgb[2]);
+      b = Number(rgb[3]);
+    }
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  }
+  function staticText(html, key) {
+    const matched = html.match(new RegExp(`data-i18n="${key}"[^>]*>([^<]*)`));
+    return matched ? matched[1].trim() : "";
+  }
+  function sliceBetween(html, start, end) {
+    const from = html.indexOf(start);
+    const to = html.indexOf(end, from + start.length);
+    return from >= 0 && to > from ? html.slice(from, to) : "";
+  }
+
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/app.css", import.meta.url), "utf8");
+  const uiSrc = readFileSync(new URL("../js/ui.js", import.meta.url), "utf8");
+  const mainSrc = readFileSync(new URL("../js/main.js", import.meta.url), "utf8");
+  const topbar = sliceBetween(page, "<header", "</header>");
+  const lotDock = sliceBetween(page, 'id="lot-dock"', 'id="radio-dock"');
+  const startSheet = sliceBetween(page, 'id="start-layer"', 'id="run-layer"');
+  const simplified = ["封装试点", "培训原型", "当前批次", "机台", "载具", "推进", "自动走线", "关闭", "节奏", "建议非指令", "产线系统", "数字孪生", "处置", "训练批"];
+  for (const [name, region] of [["topbar", topbar], ["lot dock", lotDock], ["start sheet", startSheet]]) {
+    check(`${name} first paint has markup`, region.length > 0);
+    for (const word of simplified) {
+      check(`${name} first paint does not include simplified “${word}”`, !region.includes(word));
+    }
+  }
+  for (const key of ["brandSub", "tagline", "lotKicker", "lotEmpty", "catalogTitle", "catalogLede", "btnStart", "disclaimer"]) {
+    check(`static ${key} matches the zh-TW dictionary`, staticText(page, key) === t("zh-TW", key) && /[\u4e00-\u9fff]/.test(t("zh-TW", key)));
+  }
+  check(
+    "the tagline on first paint states the live 5/18/86 contract",
+    t("zh-TW", "tagline").includes("5 個模組") && t("zh-TW", "tagline").includes("18 段") && t("zh-TW", "tagline").includes("86 步")
+  );
+
+  const stale = /二十一|二十一步|二十一台|twenty-one|21 steps|21 tools|21 步|21 台/;
+  for (const rel of ["../js/v10-i18n.js", "../js/template-i18n.js", "../js/flow-i18n.js", "../README.md"]) {
+    const src = readFileSync(new URL(rel, import.meta.url), "utf8");
+    check(`${rel} does not market 21 steps or 21 tools`, !stale.test(src));
+  }
+  for (const lang of ["zh-TW", "zh-CN", "en"]) {
+    for (const key of ["prod_hbx100_blurb", "prod_hbx100_story", "prod_hbx240_blurb", "prod_hbx240_story"]) {
+      check(`${lang} ${key} does not say 21 steps or tools`, !stale.test(t(lang, key)));
+    }
+  }
+  const hbx100 = productById("HBX-100");
+  const hbx240 = productById("HBX-240");
+  const s12 = productById("HBX-S12");
+  check(
+    "HBX-100 card counts are 5 modules, 18 stages, 86 steps, parks M1–M5",
+    hbx100.modules === 5 && hbx100.stages === 18 && hbx100.steps === 86 && parkSpan(hbx100.parks) === "M1–M5"
+  );
+  check(
+    "HBX-240 keeps that backbone and uses its own tighter recipes",
+    hbx240.modules === 5 && hbx240.stages === 18 && hbx240.steps === 86 && parkSpan(hbx240.parks) === "M1–M5" && hbx240.recipes !== hbx100.recipes
+  );
+  check(
+    "HBX-S12 card parks skip M1 and M3",
+    !s12.parks.includes("M1") && !s12.parks.includes("M3") && s12.parks.includes("M2") && s12.steps === s12.flow.length && s12.modules === s12.parks.length
+  );
+  check(
+    "product cards render the live module, stage, step, and park counts",
+    uiSrc.includes("product.modules") && uiSrc.includes("product.stages") && uiSrc.includes("product.steps") && uiSrc.includes("parkSpan(product.parks)")
+  );
+  check(
+    "the static HBX-100 card shows the live counts and not a 21-step blurb",
+    startSheet.includes("HBX-100") && startSheet.includes("86 步") && startSheet.includes("M1–M5") && !startSheet.includes("二十一")
+  );
+
+  const light = cssBlock(css, "body.theme-light");
+  const dark = cssBlock(css, "body.theme-dark");
+  check("light cleanroom panels are actually light", colorLuma(decl(light, "panel")) > 0.85 && colorLuma(decl(light, "ice")) < 0.25 && colorLuma(decl(light, "primary")) < 0.25);
+  check("dark theme panels stay dark", colorLuma(decl(dark, "panel")) < 0.2 && colorLuma(decl(dark, "ice")) > 0.75);
+  check("primary actions use the theme token instead of a copper gradient", css.includes("background: var(--primary);") && !css.includes("linear-gradient(180deg, #e0a56a"));
+  check(
+    "in-world label plates follow the theme",
+    colorLuma(paletteOf("light").label.fill) > 0.85 &&
+      colorLuma(paletteOf("dark").label.fill) < 0.2 &&
+      paletteOf("light").label.title !== paletteOf("dark").label.title
+  );
+  check(
+    "CJK is a self-hosted subset and Latin stays Sora",
+    css.includes('font-family: "Noto Sans TC"') &&
+      css.includes("../fonts/noto-sans-tc-subset.woff2") &&
+      css.includes('--font-ui: "Sora"') &&
+      !css.includes("fonts.googleapis") &&
+      !page.includes("fonts.googleapis") &&
+      !css.includes("Inter") &&
+      !css.includes("Geist") &&
+      !css.includes("IBM Plex Sans") &&
+      statSync(new URL("../fonts/noto-sans-tc-subset.woff2", import.meta.url)).size < 800000
+  );
+
+  const startBtn = page.match(/<button\b[^>]*\bid="btn-start"[^>]*>/);
+  check("the start primary is not disabled on arrival", !!startBtn && !/\sdisabled\b/.test(startBtn[0]));
+  check("arrival preselects HBX-100", mainSrc.includes('productId: "HBX-100"') && startSheet.includes('data-product="HBX-100"') && startSheet.includes('aria-pressed="true"'));
+  check(
+    "opening a lot does not wait on a second product gate",
+    uiSrc.includes("start.disabled = !selectedId") && !uiSrc.includes("start.disabled = !briefing") && !mainSrc.includes("!state.briefing")
+  );
+  check(
+    "an empty lot ticket is one line and hides unused blocks",
+    lotDock.includes('id="lot-empty"') &&
+      lotDock.includes('id="lot-body" hidden') &&
+      lotDock.includes('id="lot-params-block" hidden') &&
+      lotDock.includes('id="lot-narration-block" hidden') &&
+      lotDock.includes('id="lot-genealogy-block" hidden') &&
+      !lotDock.includes("—") &&
+      uiSrc.includes('setBlock("lot-params-block"') &&
+      uiSrc.includes('setBlock("lot-genealogy-block"') &&
+      uiSrc.includes('setBlock("lot-narration-block"')
+  );
+  check("the empty lot line is the calm zh-TW sentence", t("zh-TW", "lotEmpty") === "這條線還沒有開批。" && staticText(page, "lotEmpty") === "這條線還沒有開批。");
 }
 
 if (failed) {

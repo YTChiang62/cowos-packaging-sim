@@ -20,9 +20,8 @@ const state = {
   lang: "zh-TW",
   intensity: "few",
   startRole: "MFG",
-  productId: null,
+  productId: "HBX-100",
   scenario: "first",
-  briefing: false,
   session: null,
   selectedTool: null,
   selectedLotId: null,
@@ -45,7 +44,7 @@ plant.focusOverview();
 applyStaticI18n(state.lang);
 els.btnLang.textContent = "繁";
 const hud = bindHud(document, localStorage, (key) => t(state.lang, key));
-renderCatalog(state.lang, { selectedId: state.productId, briefing: state.briefing, scenario: state.scenario });
+renderCatalog(state.lang, { selectedId: state.productId, scenario: state.scenario });
 syncPresetUi();
 
 let opsLayers = readLayers(localStorage);
@@ -288,7 +287,7 @@ function paintMorph() {
 }
 
 function startLot() {
-  if (!state.productId || !state.briefing) return;
+  if (!state.productId) return;
   opsElapsed = 0;
   opsSig = "";
   plant.setOpsFocus(null);
@@ -314,6 +313,7 @@ function startLot() {
   els.holdLayer.hidden = true;
   document.getElementById("radio-dock").classList.remove("is-on");
   attachSession(session);
+  renderAll(state.lang, session, els);
   if (!els.runLayer.hidden) els.holdLayer.hidden = true;
   plant.focusOverview();
 }
@@ -335,14 +335,8 @@ document.getElementById("start-layer").addEventListener("click", (e) => {
   const card = e.target.closest("[data-product]");
   if (card) {
     state.productId = card.dataset.product;
-    state.briefing = true;
     keepScenarioForProduct(state.productId);
-    renderCatalog(state.lang, { selectedId: state.productId, briefing: true, scenario: state.scenario });
-    return;
-  }
-  if (e.target.closest("#btn-catalog-back")) {
-    state.briefing = false;
-    renderCatalog(state.lang, { selectedId: state.productId, briefing: false, scenario: state.scenario });
+    renderCatalog(state.lang, { selectedId: state.productId, scenario: state.scenario });
   }
 });
 document.getElementById("btn-restart").addEventListener("click", () => {
@@ -351,7 +345,7 @@ document.getElementById("btn-restart").addEventListener("click", () => {
   els.startLayer.hidden = false;
   voice.reset();
   state.session = null;
-  state.briefing = false;
+  if (!state.productId) state.productId = "HBX-100";
   plant.watch(null);
   plant.holdId = null;
   plant.cancelSolo();
@@ -364,7 +358,7 @@ document.getElementById("btn-restart").addEventListener("click", () => {
   opsElapsed = 0;
   state.selectedLotId = null;
   plant.setSelectedLot(null);
-  renderCatalog(state.lang, { selectedId: state.productId, briefing: false, scenario: state.scenario });
+  renderCatalog(state.lang, { selectedId: state.productId, scenario: state.scenario });
   renderAll(state.lang, null, els);
   renderKpi(state.lang, null);
   renderCompanions(state.lang, [], null);
@@ -499,7 +493,7 @@ els.btnLang.addEventListener("click", () => {
   syncLayerUi();
   hud.refresh();
   syncPresetUi();
-  renderCatalog(state.lang, { selectedId: state.productId, briefing: state.briefing && !state.session, scenario: state.scenario });
+  renderCatalog(state.lang, { selectedId: state.productId, scenario: state.scenario });
   renderAll(state.lang, state.session, els);
   syncOps(true);
   if (state.selectedTool) showTool(state.lang, state.session, els, state.selectedTool);
@@ -663,7 +657,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (els.startLayer.hidden === false) {
-    if ((e.code === "Enter" || e.code === "Space") && state.briefing) {
+    if (e.code === "Enter" && state.productId) {
       e.preventDefault();
       startLot();
     }
