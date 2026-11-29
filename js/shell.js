@@ -28,7 +28,7 @@ function addBox(parent, w, h, d, mat, x, y, z) {
   return mesh;
 }
 
-const TAG_FAMILY = "'Sora','WenQuanYi Micro Hei','Droid Sans Fallback','Noto Sans CJK TC','Microsoft JhengHei',sans-serif";
+const TAG_FAMILY = "'Sora','Noto Sans TC','Noto Sans SC','PingFang TC','Microsoft JhengHei',sans-serif";
 
 function fitFont(g, text, maxWidth, start, limit = 210) {
   let px = start;
@@ -69,17 +69,23 @@ export function makeFlatTag(text, { plate = false } = {}) {
   mesh.rotation.x = -Math.PI / 2;
   mesh.renderOrder = 3;
   mesh.userData.plate = plate;
+  mesh.userData.themePlate = null;
+  mesh.userData.setPlate = (next) => {
+    mesh.userData.themePlate = next || null;
+  };
   mesh.userData.redraw = (t, ink, halo) => {
     const label = t || "";
+    mesh.userData._text = label;
     g.clearRect(0, 0, 1024, 256);
     g.textAlign = "center";
     g.textBaseline = "middle";
     const usePlate = mesh.userData.plate;
-    const fill = usePlate ? "#f4faf8" : (ink || "#14201c");
-    const stroke = usePlate ? "rgba(8,14,16,0.92)" : (halo || "rgba(255,255,255,0.94)");
+    const themePlate = mesh.userData.themePlate;
+    const fill = usePlate ? (themePlate?.title || "#1a2420") : (ink || "#14201c");
+    const stroke = usePlate ? (themePlate?.edge || "rgba(26,36,32,0.28)") : (halo || "rgba(255,255,255,0.94)");
     const parts = label.split(" / ");
     if (usePlate) {
-      g.fillStyle = "rgba(14,22,24,0.88)";
+      g.fillStyle = themePlate?.fill || "rgba(255,252,247,0.94)";
       g.beginPath();
       g.roundRect?.(36, 48, 952, 164, 28);
       if (!g.roundRect) g.rect(36, 48, 952, 164);
@@ -122,18 +128,30 @@ export function makeBillboard(text) {
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   sp.center.set(0.5, 0);
+  sp.userData.themePlate = {
+    fill: "rgba(255,252,247,0.94)",
+    title: "#1a2420",
+    edge: "rgba(26,36,32,0.28)",
+  };
+  sp.userData.setPlate = (next) => {
+    if (next) sp.userData.themePlate = next;
+  };
   sp.userData.redraw = (t) => {
     const label = t || "";
+    const plate = sp.userData.themePlate;
     g.clearRect(0, 0, 1024, 220);
-    g.fillStyle = "rgba(10,18,20,0.88)";
+    g.fillStyle = plate.fill;
+    g.strokeStyle = plate.edge || "rgba(26,36,32,0.28)";
+    g.lineWidth = 6;
     g.beginPath();
     g.roundRect?.(16, 28, 992, 168, 28);
     if (!g.roundRect) g.rect(16, 28, 992, 168);
     g.fill();
+    g.stroke();
     g.textAlign = "center";
     g.textBaseline = "middle";
     fitFont(g, label, 920, 84, 120);
-    g.fillStyle = "#f4faf8";
+    g.fillStyle = plate.title;
     g.fillText(label, 512, 112);
     tex.needsUpdate = true;
   };

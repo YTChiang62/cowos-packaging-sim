@@ -25,8 +25,8 @@ const BAY_ACCENT = {
   m5: 0xe7a098,
 };
 
-const LABEL_FONT = "700 42px 'Sora','WenQuanYi Micro Hei','Droid Sans Fallback','Noto Sans CJK TC','Microsoft JhengHei',sans-serif";
-const SUB_FONT = "500 26px 'Sora','WenQuanYi Micro Hei','Droid Sans Fallback','Noto Sans CJK TC','Microsoft JhengHei',sans-serif";
+const LABEL_FONT = "700 42px 'Sora','Noto Sans TC','Noto Sans SC','PingFang TC','Microsoft JhengHei',sans-serif";
+const SUB_FONT = "500 26px 'Sora','Noto Sans TC','Noto Sans SC','PingFang TC','Microsoft JhengHei',sans-serif";
 
 function browserStore() {
   try {
@@ -74,9 +74,10 @@ function labelSprite(title, sub, accent) {
   sp.scale.set(4.4, 1.1, 1);
   sp.center.set(0.5, 0);
   sp.userData.plate = {
-    fill: "rgba(6,14,18,0.92)",
-    title: "#f4faf8",
-    sub: "#d5e2e4",
+    fill: "rgba(255,252,247,0.94)",
+    title: "#1a2420",
+    sub: "#3e4e48",
+    edge: "rgba(26,36,32,0.28)",
   };
   sp.userData.setPlate = (plate) => {
     if (plate) sp.userData.plate = plate;
@@ -91,7 +92,7 @@ function labelSprite(title, sub, accent) {
     g.fillStyle = plate.fill;
     roundRect(g, 8, 16, 496, 96, 20);
     g.fill();
-    g.strokeStyle = a || accent || "rgba(211,146,90,0.85)";
+    g.strokeStyle = plate.edge || "rgba(26,36,32,0.28)";
     g.lineWidth = 4;
     g.stroke();
     g.fillStyle = plate.title;
@@ -386,10 +387,13 @@ export class Plant {
   refreshPlaceTags() {
     const ink = this.palette?.floor?.parkInk || "#14201c";
     const halo = this.palette?.floor?.parkHalo || "rgba(255,255,255,0.94)";
+    const plate = this.palette?.label;
     for (const tag of this.tags || []) {
+      tag.userData.setPlate?.(plate);
       tag.userData.redraw?.(this.tFn(tag.userData.labelKey), ink, halo);
     }
     for (const sign of this.billboards || []) {
+      sign.userData.setPlate?.(plate);
       sign.userData.redraw?.(this.tFn(sign.userData.labelKey));
     }
     if (this._opsSnapshot && this.opsView) {

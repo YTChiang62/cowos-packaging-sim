@@ -1,4 +1,4 @@
-import { PRODUCTS } from "./catalog.js";
+import { PRODUCTS, parkSpan } from "./catalog.js";
 import { orderLots } from "./dispatch.js";
 import { t, applyStaticI18n, LANG_LABEL } from "./i18n.js";
 import { buildKpiFromSession } from "./kpi.js";
@@ -61,6 +61,7 @@ export function renderAll(lang, session, els) {
   els.btnLang.textContent = LANG_LABEL[lang];
   paintProduct(lang, session);
   paintVoice(lang, session);
+  paintLotFrame(!session);
   if (!session) return;
   const snap = session.snapshot();
   renderLot(lang, session, snap, els);
@@ -83,6 +84,16 @@ export function renderAll(lang, session, els) {
   renderDispatch(lang, session);
 }
 
+function setBlock(id, on) {
+  const el = document.getElementById(id);
+  if (el) el.hidden = !on;
+}
+
+function paintLotFrame(empty) {
+  setBlock("lot-empty", empty);
+  setBlock("lot-body", !empty);
+}
+
 function paintVoice(lang, session) {
   const on = session?.voice ? session.voice.enabled !== false : true;
   const text = session?.voice?.caption || "";
@@ -95,6 +106,7 @@ function paintVoice(lang, session) {
     const el = document.getElementById(id);
     if (el && el.textContent !== text) el.textContent = text;
   }
+  setBlock("lot-narration-block", text.trim().length > 0);
 }
 
 function paintProduct(lang, session) {
@@ -103,120 +115,46 @@ function paintProduct(lang, session) {
   hdr.textContent = session ? t(lang, session.product.nameKey) : t(lang, "hdrNoLot");
 }
 
-export function renderCatalog(lang, { selectedId = null, briefing = false, scenario = "first" } = {}) {
+function productFacts(lang, product) {
+  return [
+    t(lang, "factModules", { n: product.modules }),
+    t(lang, "factStages", { n: product.stages }),
+    t(lang, "factSteps", { n: product.steps }),
+    t(lang, "factParks", { parks: parkSpan(product.parks) }),
+  ];
+}
+
+export function renderCatalog(lang, { selectedId = null, scenario = "first" } = {}) {
   const list = document.getElementById("catalog-list");
   const brief = document.getElementById("catalog-brief");
-  if (!list || !brief) return;
-  list.hidden = briefing;
-  brief.hidden = !briefing;
+  if (!list) return;
+  if (brief) brief.hidden = true;
   const options = document.getElementById("start-options");
-  if (options) options.hidden = !briefing;
+  if (options) options.hidden = false;
   const start = document.getElementById("btn-start");
-  if (start) start.disabled = !briefing;
-  if (!briefing) {
-    list.replaceChildren();
-    const kicker = document.createElement("div");
-    kicker.className = "kicker";
-    kicker.textContent = t(lang, "catalogKicker");
-    const title = document.createElement("h1");
-    title.textContent = t(lang, "catalogTitle");
-    const lede = document.createElement("p");
-    lede.className = "lede";
-    lede.textContent = t(lang, "catalogLede");
-    list.append(kicker, title, lede);
-    for (const product of PRODUCTS) {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "catalog-card";
-      card.dataset.product = product.id;
-      card.setAttribute("aria-pressed", String(product.id === selectedId));
-      const name = document.createElement("strong");
-      name.textContent = t(lang, product.nameKey);
-      const blurb = document.createElement("span");
-      blurb.textContent = t(lang, product.blurbKey);
-      const facts = document.createElement("span");
-      facts.className = "catalog-facts";
-      for (const fact of [
-        t(lang, "factSteps", { n: product.steps }),
-        t(lang, "factBays", { n: product.bays.length }),
-        t(lang, "factTools", { n: product.toolsUsed }),
-        ...product.materials.map((key) => t(lang, key)),
-      ]) {
-        const chip = document.createElement("em");
-        chip.textContent = fact;
-        facts.append(chip);
-      }
-      card.append(name, blurb, facts);
-      list.append(card);
+  if (start) start.disabled = !selectedId;
+  list.replaceChildren();
+  for (const product of PRODUCTS) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "catalog-card";
+    card.dataset.product = product.id;
+    card.setAttribute("aria-pressed", String(product.id === selectedId));
+    const name = document.createElement("strong");
+    name.textContent = t(lang, product.nameKey);
+    const blurb = document.createElement("span");
+    blurb.textContent = t(lang, product.blurbKey);
+    const facts = document.createElement("span");
+    facts.className = "catalog-facts";
+    for (const fact of productFacts(lang, product)) {
+      const chip = document.createElement("em");
+      chip.textContent = fact;
+      facts.append(chip);
     }
-    return;
+    card.append(name, blurb, facts);
+    list.append(card);
   }
   const product = PRODUCTS.find((item) => item.id === selectedId) || PRODUCTS[0];
-  brief.replaceChildren();
-  const back = document.createElement("button");
-  back.type = "button";
-  back.className = "ghost-btn";
-  back.id = "btn-catalog-back";
-  back.textContent = t(lang, "briefBack");
-  const kicker = document.createElement("div");
-  kicker.className = "kicker";
-  kicker.textContent = product.flowId;
-  const title = document.createElement("h1");
-  title.textContent = t(lang, product.nameKey);
-  const story = document.createElement("p");
-  story.className = "lede";
-  story.textContent = t(lang, product.storyKey);
-  const facts = document.createElement("div");
-  facts.className = "catalog-facts";
-  for (const fact of [
-    t(lang, "factSteps", { n: product.steps }),
-    t(lang, "factBays", { n: product.bays.length }),
-    t(lang, "factTools", { n: product.toolsUsed }),
-  ]) {
-    const chip = document.createElement("em");
-    chip.textContent = fact;
-    facts.append(chip);
-  }
-  const matLabel = document.createElement("span");
-  matLabel.className = "field-label";
-  matLabel.textContent = t(lang, "briefMaterials");
-  const mats = document.createElement("div");
-  mats.className = "catalog-facts";
-  for (const key of product.materials) {
-    const chip = document.createElement("em");
-    chip.textContent = t(lang, key);
-    mats.append(chip);
-  }
-  const bayLabel = document.createElement("span");
-  bayLabel.className = "field-label";
-  bayLabel.textContent = t(lang, "bayList");
-  const bays = document.createElement("div");
-  bays.className = "catalog-facts";
-  for (const bay of product.bays) {
-    const chip = document.createElement("em");
-    chip.textContent = t(lang, "bay_" + bay);
-    bays.append(chip);
-  }
-  const stepLabel = document.createElement("span");
-  stepLabel.className = "field-label";
-  stepLabel.textContent = t(lang, "briefSteps");
-  const steps = document.createElement("ol");
-  steps.className = "brief-steps";
-  const seenStages = [];
-  product.flow.forEach((step) => {
-    if (seenStages.includes(step.stage)) return;
-    seenStages.push(step.stage);
-    const stage = stageById(step.stage);
-    const count = product.flow.filter((item) => item.stage === step.stage).length;
-    const li = document.createElement("li");
-    const name = stage ? stage.name[lang === "en" ? 2 : lang === "zh-CN" ? 1 : 0] : step.stage;
-    li.textContent = `${stage?.code || ""} ${name} · ${count}`;
-    steps.append(li);
-  });
-  const note = document.createElement("p");
-  note.className = "help-hint";
-  note.textContent = product.skippedTools.length ? t(lang, "unusedNote") : "";
-  brief.append(back, kicker, title, story, facts, matLabel, mats, bayLabel, bays, stepLabel, steps, note);
   renderScenarioChoices(lang, product, scenario);
 }
 
@@ -242,6 +180,7 @@ export function renderLot(lang, session, snap, els) {
   }
   els.lotRecipe.textContent = step.recipe;
   if (els.lotParams) fillParams(lang, step.recipe, els.lotParams, session.product.recipes);
+  setBlock("lot-params-block", !!(els.lotParams && els.lotParams.childElementCount));
   els.lotSites.textContent = t(lang, "sitesLine", {
     good: lot.goodSites,
     total: lot.totalSites,
@@ -267,6 +206,7 @@ export function renderLot(lang, session, snap, els) {
     li.append(k, v);
     els.genealogy.append(li);
   }
+  setBlock("lot-genealogy-block", els.genealogy.childElementCount > 0);
 }
 
 export function renderBeats(lang, snap, els) {
@@ -433,12 +373,20 @@ function dockedHere(session, toolId) {
   return carriers.filter((c) => c.location === `tool:${toolId}` || String(c.location).startsWith(`port:${toolId}`));
 }
 
+function setMeta(el, text) {
+  if (!el) return;
+  const blank = text == null || String(text).trim() === "";
+  el.textContent = blank ? "" : text;
+  const block = el.closest(".meta");
+  if (block) block.hidden = blank;
+}
+
 function writeLive(els, lang, { state, carrier, morph, hold, lot }) {
-  if (els.toolState) els.toolState.textContent = state;
-  if (els.toolCarrier) els.toolCarrier.textContent = carrier;
-  if (els.toolMorph) els.toolMorph.textContent = morph;
-  if (els.toolHold) els.toolHold.textContent = hold;
-  if (els.toolLot) els.toolLot.textContent = lot;
+  setMeta(els.toolState, state);
+  setMeta(els.toolCarrier, carrier);
+  setMeta(els.toolMorph, morph);
+  setMeta(els.toolHold, hold);
+  setMeta(els.toolLot, lot);
 }
 
 export function showTool(lang, session, els, toolId) {
@@ -454,9 +402,10 @@ export function showTool(lang, session, els, toolId) {
     const carriers = session?.facility?.snapshot?.().carriers || [];
     const atIo = carriers.filter((c) => String(c.location).startsWith("io:"));
     els.toolName.textContent = t(lang, "stockerName");
-    els.toolGroup.textContent = t(lang, "whKicker");
-    els.toolRecipe.textContent = "—";
+    setMeta(els.toolGroup, t(lang, "whKicker"));
+    setMeta(els.toolRecipe, "");
     if (els.toolParams) els.toolParams.replaceChildren();
+    setBlock("tool-params-block", false);
     if (els.toolContract) {
       els.toolContract.textContent = ["DBK", "INT", "SUB", "FG"].map((id) => {
         const n = carriers.filter((c) => c.zone === id && c.qty > 0 && String(c.location).startsWith("bin:")).length;
@@ -466,32 +415,33 @@ export function showTool(lang, session, els, toolId) {
     writeLive(els, lang, {
       state: t(lang, "state_idle"),
       carrier: atIo.length ? atIo.map((c) => `${c.id} ${c.type}`).join(" · ") : t(lang, "toolCarrierNone"),
-      morph: "—",
+      morph: "",
       hold: session?.hold ? t(lang, `hold_${session.hold.id}_title`) : t(lang, "toolHoldNone"),
-      lot: session ? session.lot.id : "—",
+      lot: session ? session.lot.id : "",
     });
     return;
   }
   els.toolName.textContent = toolId;
   const onTool = !!(session && session.step().tool === toolId);
   if (step) {
-    els.toolGroup.textContent = t(lang, "bay_" + step.bay);
-    els.toolRecipe.textContent = step.recipe;
+    setMeta(els.toolGroup, t(lang, "bay_" + step.bay));
+    setMeta(els.toolRecipe, step.recipe);
     if (els.toolParams) fillParams(lang, step.recipe, els.toolParams, session?.product?.recipes);
     if (els.toolContract) {
       els.toolContract.textContent = `${t(lang, "chg_" + step.id)} ${t(lang, "out_" + step.id)}`;
     }
   } else if (equipped) {
-    els.toolGroup.textContent = t(lang, "bay_" + equipped.bay);
-    els.toolRecipe.textContent = "—";
+    setMeta(els.toolGroup, t(lang, "bay_" + equipped.bay));
+    setMeta(els.toolRecipe, "");
     if (els.toolParams) els.toolParams.replaceChildren();
     if (els.toolContract) els.toolContract.textContent = t(lang, "toolOffRoute");
   } else {
-    els.toolGroup.textContent = "—";
-    els.toolRecipe.textContent = "—";
+    setMeta(els.toolGroup, "");
+    setMeta(els.toolRecipe, "");
     if (els.toolParams) els.toolParams.replaceChildren();
     if (els.toolContract) els.toolContract.textContent = "";
   }
+  setBlock("tool-params-block", !!(els.toolParams && els.toolParams.childElementCount));
   const docked = dockedHere(session, toolId);
   const eq = session?.eqState?.(toolId) || "IDLE";
   if (assistBtn) {
@@ -503,7 +453,7 @@ export function showTool(lang, session, els, toolId) {
     carrier: docked.length
       ? docked.map((c) => `${c.type}${c.lotId ? " · " + c.lotId : ""}`).join(" · ")
       : t(lang, "toolCarrierNone"),
-    morph: onTool ? t(lang, "morph_" + session.morph) : "—",
+    morph: onTool ? t(lang, "morph_" + session.morph) : "",
     hold: onTool && session.hold ? t(lang, `hold_${session.hold.id}_title`) : t(lang, "toolHoldNone"),
     lot: onTool && session.status !== "QUEUE" ? session.lot.id : t(lang, "idleTool"),
   });

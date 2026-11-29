@@ -72,23 +72,35 @@ function build(lang, index) {
       ? `空格推进 · R 重播 · 流程列是模块 → 工序段 → 工步。${note}`
       : `空白鍵推進 · R 重播 · 流程列是模組 → 工序段 → 工步。${note}`;
   out.prod_hbx100_blurb = index === 2
-    ? "Full CoWoS-S template: interposer, 1 GPU + 8 HBM3E, ABF, μBump and TCB. 86 steps."
+    ? "Interposer, KGD, substrate, and solder balls. The executable steps run across parks M1 through M5."
     : index === 1
-      ? "完整 CoWoS-S 模板：中介层、1 颗 GPU + 8 颗 HBM3E、ABF、μBump 与 TCB。86 步。"
-      : "完整 CoWoS-S 模板：中介層、1 顆 GPU + 8 顆 HBM3E、ABF、μBump 與 TCB。86 步。";
-  out.prod_hbx100_story = out.prod_hbx100_blurb;
+      ? "中介层、KGD、载板与锡球。可执行工步走完 M1 到 M5。"
+      : "中介層、KGD、載板與錫球。可執行工步走完 M1 到 M5。";
+  out.prod_hbx100_story = index === 2
+    ? "One logic die plus HBM follows this line's backbone through interposer, prep, CoW, assembly, and final test. The parks are only M1 through M5."
+    : index === 1
+      ? "一颗逻辑晶粒加上 HBM，沿这条线的骨干走完中介层、准备、CoW、组装和封测。园区只有 M1 到 M5。"
+      : "一顆邏輯晶粒加上 HBM，沿這條線的骨幹走完中介層、準備、CoW、組裝和封測。園區只有 M1 到 M5。";
   out.prod_hbx240_blurb = index === 2
-    ? "Same 86-step backbone. More KGD, tighter align and warpage, a different ball map, test program, and mark."
+    ? "The same backbone, with tighter recipes. More KGD, tighter align and warpage, a different ball map, final-test program, and mark."
     : index === 1
-      ? "同一条 86 步。KGD 更多，对位和翘曲更紧，锡球、终测程式和印字不同。"
-      : "同一條 86 步。KGD 更多，對位和翹曲更緊，錫球、終測程式和印字不同。";
-  out.prod_hbx240_story = out.prod_hbx240_blurb;
+      ? "同一条骨干，配方收得更紧。KGD 更多，对位和翘曲更紧，锡球、终测程式和印字不同。"
+      : "同一條骨幹，配方收得更緊。KGD 更多，對位和翹曲更緊，錫球、終測程式和印字不同。";
+  out.prod_hbx240_story = index === 2
+    ? "Changing product here is material and recipe, not another factory. Steps and parks stay on the HBX-100 backbone."
+    : index === 1
+      ? "换产品是换料和配方，不是另盖一座厂。工步和园区跟 HBX-100 同一条骨干。"
+      : "換產品是換料和配方，不是另蓋一座廠。工步和園區跟 HBX-100 同一條骨幹。";
   out.prod_hbxs12_blurb = index === 2
-    ? "Single-die substrate route. Skips interposer fab and CoW. Keeps die and substrate prep, attach, underfill, BGA, and a final-test subset."
+    ? "A single die on a substrate. Skips M1 interposer fab and M3 CoW."
     : index === 1
-      ? "单晶粒基板路线。跳过中介层制备和 CoW。保留晶粒与载板准备、贴装、底填、BGA 和一段封测。"
-      : "單晶粒基板路線。跳過中介層製備和 CoW。保留晶粒與載板準備、貼裝、底填、BGA 和一段封測。";
-  out.prod_hbxs12_story = out.prod_hbxs12_blurb;
+      ? "单晶粒上载板。跳过 M1 中介层制备和 M3 CoW。"
+      : "單晶粒上載板。跳過 M1 中介層製備和 M3 CoW。";
+  out.prod_hbxs12_story = index === 2
+    ? "Already-singulated KGD go straight onto the substrate. This route skips interposer fab and CoW. Those tools stay on the floor; the crane is not sent there."
+    : index === 1
+      ? "已单颗化的 KGD 直接上载板。不走中介层制备，也不走 CoW。那两个园区的机台留在现场，这条路线不派天车过去。"
+      : "已單顆化的 KGD 直接上載板。不走中介層製備，也不走 CoW。那兩個園區的機台留在現場，這條路線不派天車過去。";
   out.hold_overlay_title = index === 2 ? "Bond offset · shift metrology" : index === 1 ? "键合偏移 · 贴装量测" : "鍵合偏移 · 貼裝量測";
   out.hold_overlay_sym = index === 2
     ? "The stack sits off the bond target. Rework returns to thermocompression. Later morphs stay uncommitted."
