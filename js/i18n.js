@@ -3,6 +3,7 @@ import { TEMPLATE_COPY } from "./template-i18n.js";
 import { V10_COPY } from "./v10-i18n.js";
 import { V11_COPY } from "./v11-i18n.js";
 import { V13_COPY } from "./v13-i18n.js";
+import { V14_COPY } from "./v14-i18n.js";
 
 export const LANGS = ["zh-TW", "zh-CN", "en"];
 export const LANG_LABEL = { "zh-TW": "繁", "zh-CN": "简", en: "EN" };
@@ -836,6 +837,7 @@ for (const lang of Object.keys(FLOW_COPY)) Object.assign(dict[lang], FLOW_COPY[l
 for (const lang of Object.keys(V10_COPY)) Object.assign(dict[lang], V10_COPY[lang]);
 for (const lang of Object.keys(V11_COPY)) Object.assign(dict[lang], V11_COPY[lang]);
 for (const lang of Object.keys(V13_COPY)) Object.assign(dict[lang], V13_COPY[lang]);
+for (const lang of Object.keys(V14_COPY)) Object.assign(dict[lang], V14_COPY[lang]);
 for (const lang of Object.keys(TEMPLATE_COPY)) Object.assign(dict[lang], TEMPLATE_COPY[lang]);
 
 export function hasOwnCopy(lang, key) {

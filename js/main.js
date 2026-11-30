@@ -46,6 +46,7 @@ els.btnLang.textContent = "繁";
 const hud = bindHud(document, localStorage, (key) => t(state.lang, key));
 renderCatalog(state.lang, { selectedId: state.productId, scenario: state.scenario });
 syncPresetUi();
+renderAll(state.lang, null, els);
 
 let opsLayers = readLayers(localStorage);
 let opsElapsed = 0;
@@ -119,8 +120,12 @@ function applyHudPreset(id) {
   const next = hud.usePreset(id);
   syncPresetUi();
   const tool = document.getElementById("tool-dock");
-  if (tool) tool.classList.toggle("is-on", id === "follow" && next.panels["tool-dock"].hidden === false);
+  if (tool) {
+    if (next.panels["tool-dock"].hidden) tool.classList.remove("is-on");
+    else if (state.selectedTool) tool.classList.add("is-on");
+  }
   const camera = presetCamera(id);
+  syncWalkHint();
   if (camera === "overview") {
     if (plant.walking) plant.exitWalk();
     plant.setFollow(false);
@@ -525,7 +530,7 @@ function syncWalkHint() {
   const el = document.getElementById("walk-hint");
   const btn = document.getElementById("walk-hint-toggle");
   if (!el || !btn) return;
-  el.hidden = !plant.walking;
+  el.hidden = !(plant.walking || hud.state.preset === "walk");
   el.classList.toggle("is-tucked", !walkHintOpen);
   btn.textContent = t(state.lang, walkHintOpen ? "walkHintHide" : "walkHintShow");
 }
@@ -533,6 +538,7 @@ document.getElementById("walk-hint-toggle").addEventListener("click", () => {
   walkHintOpen = !walkHintOpen;
   syncWalkHint();
 });
+syncWalkHint();
 plant.onWalk = (on) => {
   document.getElementById("btn-cam-walk").setAttribute("aria-pressed", String(on));
   if (on) {

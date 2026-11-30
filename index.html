@@ -11,7 +11,7 @@
     { "imports": { "three": "./vendor/three.module.min.js" } }
   </script>
 </head>
-<body class="theme-light">
+<body class="theme-light" data-hud="overview">
   <canvas id="view" aria-label="APEX-3D plant view"></canvas>
   <div id="vignette"></div>
   <div id="grain"></div>
@@ -54,6 +54,23 @@
         <p class="product-name" id="lot-product"></p>
       </div>
       <span class="badge badge-QUEUE" id="lot-status">QUEUE</span>
+    </div>
+    <div class="lot-next" id="lot-next">
+      <span class="kicker" data-i18n="nextKicker">下一步</span>
+      <p class="lot-next-action" id="lot-next-action"></p>
+    </div>
+    <div class="toggle-row">
+      <span data-i18n="voiceLabel">語音</span>
+      <div class="seg">
+        <button type="button" id="btn-voice" data-voice-toggle aria-pressed="true" data-i18n="voiceOn">開</button>
+      </div>
+    </div>
+    <div class="dispatch-row">
+      <span data-i18n="dispatchLabel">派工</span>
+      <div class="seg" id="dispatch-rule" role="group">
+        <button type="button" data-dispatch="FIFO" aria-pressed="true" data-i18n="dispatchFifo">先到先做</button>
+        <button type="button" data-dispatch="HOT" aria-pressed="false" data-i18n="dispatchHot">急批</button>
+      </div>
     </div>
     <dl class="meta-grid">
       <div class="meta span2">
@@ -120,22 +137,9 @@
         <button type="button" id="btn-auto" aria-pressed="false" data-i18n="autoOff">關閉</button>
       </div>
     </div>
-    <div class="toggle-row">
-      <span data-i18n="voiceLabel">語音</span>
-      <div class="seg">
-        <button type="button" id="btn-voice" data-voice-toggle aria-pressed="true" data-i18n="voiceOn">開</button>
-      </div>
-    </div>
     <div class="genealogy" id="lot-genealogy-block" hidden>
       <div class="kicker" data-i18n="genKicker">站點譜系</div>
       <ul class="gen-list" id="genealogy"></ul>
-    </div>
-    <div class="dispatch-row">
-      <span data-i18n="dispatchLabel">派工</span>
-      <div class="seg" id="dispatch-rule" role="group">
-        <button type="button" data-dispatch="FIFO" aria-pressed="true" data-i18n="dispatchFifo">先到先做</button>
-        <button type="button" data-dispatch="HOT" aria-pressed="false" data-i18n="dispatchHot">急批</button>
-      </div>
     </div>
     <button type="button" class="ghost-btn" id="btn-clear-assist-lot" hidden data-i18n="btnClearAssist">解除輔助</button>
     <p class="help-hint" data-i18n="helpHint">空白鍵推進 · R 重播 · 流程列是模組 → 工序段 → 工步。參數是公開參考模板的行業典型值，僅供培訓，不是量產配方。這裡不是台積電廠房。</p>
@@ -148,7 +152,7 @@
 
   <div class="mes-beats panel" id="mes-beats"><div id="beat-row"></div></div>
 
-  <nav class="stage-rail panel" id="stage-rail" aria-label="Process map"><div id="stage-flow"></div></nav>
+  <nav class="stage-rail panel" id="stage-rail" aria-label="十八段製程"><div id="stage-flow"></div></nav>
 
   <aside class="tool-dock panel" id="tool-dock">
     <div class="tool-name-row">
@@ -230,31 +234,37 @@
     <ul id="wh-log" class="wh-log"></ul>
   </aside>
 
-  <aside class="kpi-card panel" id="kpi-card" hidden>
-    <div class="kicker" data-i18n="kpiKicker">班次</div>
-    <h2 id="kpi-title" data-i18n="kpiTitle">三個數字</h2>
-    <dl class="kpi-metrics">
-      <div>
-        <dt data-i18n="kpiCycle">週期</dt>
-        <dd id="kpi-cycle">—</dd>
-      </div>
-      <div>
-        <dt data-i18n="kpiThroughput">產出</dt>
-        <dd id="kpi-throughput">—</dd>
-      </div>
-      <div>
-        <dt data-i18n="kpiAvailability">可用率</dt>
-        <dd id="kpi-availability">—</dd>
-      </div>
-    </dl>
-    <p class="kpi-target" id="kpi-target">—</p>
-    <div class="dispatch-row">
-      <span id="dispatch-now" data-i18n="dispatchFifo">先到先做</span>
-      <div class="seg" role="group">
-        <button type="button" data-dispatch="FIFO" aria-pressed="true" data-i18n="dispatchFifo">先到先做</button>
-        <button type="button" data-dispatch="HOT" aria-pressed="false" data-i18n="dispatchHot">急批</button>
-      </div>
+  <aside class="kpi-card shift-strip panel" id="kpi-card" hidden>
+    <div class="shift-body">
+      <span class="kicker" data-i18n="kpiKicker">班次</span>
+      <dl class="kpi-metrics">
+        <div>
+          <dt data-i18n="kpiCycle">週期</dt>
+          <dd id="kpi-cycle">—</dd>
+        </div>
+        <div>
+          <dt data-i18n="kpiThroughput">產出</dt>
+          <dd id="kpi-throughput">—</dd>
+        </div>
+        <div>
+          <dt data-i18n="kpiAvailability">可用率</dt>
+          <dd id="kpi-availability">—</dd>
+        </div>
+      </dl>
+      <p class="kpi-target" id="kpi-target">—</p>
     </div>
+  </aside>
+
+  <aside class="park-legend panel" id="park-legend" aria-label="五個製程區">
+    <div class="kicker" data-i18n="legendKicker">五個製程區</div>
+    <p class="legend-crane" id="legend-crane" data-i18n="legendCraneIdle">天車尚未出動</p>
+    <ol id="legend-parks" class="legend-parks">
+      <li class="legend-park"><span class="legend-id">M1</span><span class="legend-name">中介層製備</span><span class="legend-count">10 台</span></li>
+      <li class="legend-park"><span class="legend-id">M2</span><span class="legend-name">晶圓與載板準備</span><span class="legend-count">6 台</span></li>
+      <li class="legend-park"><span class="legend-id">M3</span><span class="legend-name">CoW 鍵合</span><span class="legend-count">4 台</span></li>
+      <li class="legend-park"><span class="legend-id">M4</span><span class="legend-name">oS 組裝</span><span class="legend-count">6 台</span></li>
+      <li class="legend-park"><span class="legend-id">M5</span><span class="legend-name">封測出貨</span><span class="legend-count">8 台</span></li>
+    </ol>
     <div class="kicker companion-kicker" data-i18n="companionKicker">現場批次</div>
     <div id="companion-list" class="companion-list"></div>
   </aside>
@@ -264,12 +274,6 @@
     <h2 id="ops-title" data-i18n="opsTitle">先鬆這一站</h2>
     <p id="ops-advice"></p>
     <div class="ops-stats" id="ops-stats"></div>
-    <div class="toggle-row voice-row">
-      <span data-i18n="voiceLabel">語音</span>
-      <div class="seg">
-        <button type="button" data-voice-toggle aria-pressed="true" data-i18n="voiceOn">開</button>
-      </div>
-    </div>
     <p id="ops-narration" class="ops-narration"></p>
   </aside>
 
@@ -410,6 +414,11 @@
   </div>
 
   <div class="toast panel" id="toast" hidden></div>
+
+  <div class="walk-chip panel" id="walk-chip">
+    <span class="kicker" data-i18n="nextKicker">下一步</span>
+    <p class="walk-next-action" id="walk-next-action"></p>
+  </div>
 
   <div id="walk-hint" class="walk-hint panel" hidden>
     <p data-i18n="walkHint">WASD／方向鍵移動 · Shift 加速 · 點畫面鎖定視角 · Esc 解除 · 空白鍵仍推進批次</p>

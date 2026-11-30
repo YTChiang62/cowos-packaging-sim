@@ -13,21 +13,23 @@ export const HUD_PANELS = [
   { id: "kpi-card", labelKey: "hudKpi", large: true, defaultHidden: false },
   { id: "ops-card", labelKey: "hudOps", large: true, defaultHidden: false },
   { id: "ops-layers", labelKey: "hudLayers", large: true, defaultHidden: false },
-  { id: "tool-dock", labelKey: "hudTool", large: true, defaultHidden: false },
+  { id: "tool-dock", labelKey: "hudTool", large: true, defaultHidden: true },
   { id: "stage-rail", labelKey: "hudRail", large: true, defaultHidden: false },
   { id: "preset-dock", labelKey: "hudPreset", large: false, defaultHidden: false },
   { id: "theme-dock", labelKey: "hudTheme", large: false, defaultHidden: false },
   { id: "cam-dock", labelKey: "hudCam", large: false, defaultHidden: false },
-  { id: "mes-beats", labelKey: "hudBeats", large: false, defaultHidden: false },
+  { id: "mes-beats", labelKey: "hudBeats", large: false, defaultHidden: true },
   { id: "radio-dock", labelKey: "hudRadio", large: false, defaultHidden: false },
 ];
 
 /**
  * Visibility each preset writes. true means hidden.
- * Overview keeps the v10 tucked lot and warehouse docks and shows the shift
- * card, the bottleneck card, and the factory-layer toggles.
- * Follow opens the lot dock and the tool dock and keeps a compact ops/KPI view.
- * Walk tucks the large docks and does not itself enter walk mode.
+ * Overview is the plant reading: shift strip, bottleneck, layer toggles,
+ * and the 18-stage map. The lot ticket and the beat row stay tucked.
+ * Follow is the working ticket: lot, tool, beats, and the map with steps.
+ * The shift strip and the bottleneck stay tucked.
+ * Walk tucks the docks and does not itself enter walk mode. A one-line
+ * next-step chip is shown by the hud density attribute, not a second ticket.
  */
 const PRESET_HIDDEN = {
   overview: {
@@ -36,17 +38,19 @@ const PRESET_HIDDEN = {
     "kpi-card": false,
     "ops-card": false,
     "ops-layers": false,
-    "tool-dock": false,
+    "tool-dock": true,
     "stage-rail": false,
+    "mes-beats": true,
   },
   follow: {
     "lot-dock": false,
     "facility-dock": true,
-    "kpi-card": false,
-    "ops-card": false,
+    "kpi-card": true,
+    "ops-card": true,
     "ops-layers": true,
     "tool-dock": false,
     "stage-rail": false,
+    "mes-beats": false,
   },
   walk: {
     "lot-dock": true,
@@ -56,6 +60,7 @@ const PRESET_HIDDEN = {
     "ops-layers": true,
     "tool-dock": true,
     "stage-rail": true,
+    "mes-beats": true,
   },
 };
 
@@ -204,6 +209,8 @@ export function bindHud(doc, storage, label) {
   }
 
   function paint() {
+    const body = root.body;
+    if (body && body.dataset) body.dataset.hud = state.preset || "overview";
     for (const panel of HUD_PANELS) {
       const el = root.getElementById(panel.id);
       if (!el) continue;

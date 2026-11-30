@@ -3,7 +3,7 @@ import { orderLots } from "./dispatch.js";
 import { t, applyStaticI18n, LANG_LABEL } from "./i18n.js";
 import { buildKpiFromSession } from "./kpi.js";
 import { BEATS, STEPS } from "./mes.js";
-import { MODULES, PORTS, STATIONS, moduleById, recipeById, stageById } from "./route.js";
+import { MODULES, PORTS, STAGES, STATIONS, TOOLS, moduleById, recipeById, stageById } from "./route.js";
 import { afterActionFigures, buildAfterAction, scenariosForProduct } from "./scenario.js";
 
 
@@ -62,7 +62,11 @@ export function renderAll(lang, session, els) {
   paintProduct(lang, session);
   paintVoice(lang, session);
   paintLotFrame(!session);
-  if (!session) return;
+  renderLegend(lang, session);
+  if (!session) {
+    paintNext(lang, null, null);
+    return;
+  }
   const snap = session.snapshot();
   renderLot(lang, session, snap, els);
   renderBeats(lang, snap, els);
@@ -207,6 +211,110 @@ export function renderLot(lang, session, snap, els) {
     els.genealogy.append(li);
   }
   setBlock("lot-genealogy-block", els.genealogy.childElementCount > 0);
+  paintNext(lang, session, snap);
+}
+
+/**
+ * One next step for the open lot. The lot ticket and the walk chip
+ * both read this. It does not open a second ticket.
+ */
+export function nextAction(snap, extra = {}) {
+  if (!snap) return { key: "nextOpen", tone: "idle" };
+  if (snap.status === "DONE" || snap.status === "SCRAP" || snap.outcome === "scrap") {
+    return { key: "nextReview", tone: "done" };
+  }
+  const hold = snap.hold;
+  if (hold && hold.phase === "disposition") return { key: "nextDisposition", tone: "hold" };
+  if (hold && hold.waiting) return { key: "nextMaterial", tone: "hold" };
+  if (hold) return { key: "nextHold", tone: "hold" };
+  const tool = snap.step?.tool;
+  const eq = tool && snap.eq ? snap.eq[tool] : null;
+  if (eq === "ASSIST") return { key: "nextAssist", tone: "act" };
+  if (eq === "DOWN" || eq === "PM" || eq === "QUAL") return { key: "nextBlocked", tone: "down", vars: { tool } };
+  if (snap.facility?.mode === "PAUSE") return { key: "nextCranePaused", tone: "crane" };
+  if (extra.awaitingTransport || snap.awaitingTransport) return { key: "nextCrane", tone: "crane" };
+  if (snap.voiceHold) return { key: "nextListen", tone: "run" };
+  if (snap.busy) return { key: "nextBusy", tone: "run" };
+  if (snap.runChoice == null) return { key: "nextChoose", tone: "idle" };
+  if (snap.auto) return { key: "nextAuto", tone: "run" };
+  return { key: "nextAdvance", tone: "act" };
+}
+
+function paintNext(lang, session, snap) {
+  const action = nextAction(snap, { awaitingTransport: !!session?.awaitingTransport });
+  const text = t(lang, action.key, action.vars || {});
+  for (const id of ["lot-next-action", "walk-next-action"]) {
+    const el = document.getElementById(id);
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  const box = document.getElementById("lot-next");
+  if (box) {
+    box.classList.toggle("is-hold", action.tone === "hold");
+    box.classList.toggle("is-down", action.tone === "down");
+  }
+  const chip = document.getElementById("walk-chip");
+  if (chip) chip.classList.toggle("is-hold", action.tone === "hold" || action.tone === "down");
+}
+
+/** Shared-tool census for the five parks. Counts come from the floor, not a feed. */
+export function parkToolCounts() {
+  const counts = {};
+  for (const mod of MODULES) counts[mod.id] = 0;
+  for (const tool of TOOLS) {
+    if (counts[tool.bay] != null) counts[tool.bay] += 1;
+  }
+  return counts;
+}
+
+/** Five columns and every stage on the line. Off-route stages stay visible. */
+export function stageMapColumns(flow = STEPS) {
+  const onRoute = new Set(flow.map((step) => step.stage));
+  const known = new Set(STAGES.map((stage) => stage.id));
+  return MODULES.map((mod) => ({
+    id: mod.id,
+    onRoute: flow.some((step) => step.module === mod.id),
+    stages: mod.stages.filter((id) => known.has(id)).map((id) => ({ id, onRoute: onRoute.has(id) })),
+  }));
+}
+
+export function renderLegend(lang, session) {
+  const list = document.getElementById("legend-parks");
+  const crane = document.getElementById("legend-crane");
+  if (!list || !crane) return;
+  const counts = parkToolCounts();
+  const langIndex = lang === "en" ? 2 : lang === "zh-CN" ? 1 : 0;
+  const parks = new Set((session?.product?.parks || []).map((id) => String(id).toLowerCase()));
+  list.replaceChildren();
+  for (const mod of MODULES) {
+    const li = document.createElement("li");
+    li.className = "legend-park";
+    const off = session && parks.size > 0 && !parks.has(mod.id);
+    if (off) li.classList.add("is-off-route");
+    const id = document.createElement("span");
+    id.className = "legend-id";
+    id.textContent = mod.id.toUpperCase();
+    const name = document.createElement("span");
+    name.className = "legend-name";
+    name.textContent = mod.name[langIndex];
+    const count = document.createElement("span");
+    count.className = "legend-count";
+    count.textContent = t(lang, "legendTools", { n: counts[mod.id] || 0 });
+    li.append(id, name, count);
+    if (off) {
+      const skip = document.createElement("span");
+      skip.className = "legend-skip";
+      skip.textContent = t(lang, "legendSkip");
+      li.append(skip);
+    }
+    list.append(li);
+  }
+  if (!session) {
+    crane.textContent = t(lang, "legendCraneIdle");
+    return;
+  }
+  const mode = session.facility?.mode || "AUTO";
+  const modeKey = mode === "MANUAL" ? "modeManual" : mode === "PAUSE" ? "modePause" : "modeAuto";
+  crane.textContent = t(lang, "legendCrane", { mode: t(lang, modeKey) });
 }
 
 export function renderBeats(lang, snap, els) {
@@ -256,54 +364,60 @@ export function renderStages(lang, snap, els, flow = STEPS) {
   const stageId = flowPin?.module === current.module || !flowPin ? (flowPin?.stage || current.stage) : (
     flow.find((step) => step.module === moduleId)?.stage
   );
+  const rail = document.getElementById("stage-rail");
+  if (rail) rail.setAttribute("aria-label", t(lang, "mapLabel"));
+  const langIndex = lang === "en" ? 2 : lang === "zh-CN" ? 1 : 0;
   els.stageRail.innerHTML = "";
-  const mods = document.createElement("div");
-  mods.className = "flow-mods";
-  const moduleIds = [];
-  for (const step of flow) {
-    if (!moduleIds.includes(step.module)) moduleIds.push(step.module);
-  }
-  for (const id of moduleIds) {
-    const mod = MODULES.find((item) => item.id === id) || moduleById(id);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "flow-mod";
-    if (id === moduleId) btn.classList.add("is-current");
-    const done = flow.filter((step) => step.module === id && (flow.indexOf(step) < snap.stepIndex || snap.status === "DONE")).length;
-    const total = flow.filter((step) => step.module === id).length;
-    const name = mod ? t(lang, "bay_" + id) : id;
-    btn.textContent = `${name} ${done}/${total}`;
-    btn.addEventListener("click", (event) => {
+  const map = document.createElement("div");
+  map.className = "flow-map";
+  for (const column of stageMapColumns(flow)) {
+    const mod = moduleById(column.id);
+    const col = document.createElement("section");
+    col.className = "flow-col";
+    if (!column.onRoute) col.classList.add("is-off-route");
+    const head = document.createElement("button");
+    head.type = "button";
+    head.className = "flow-mod";
+    if (column.id === moduleId) head.classList.add("is-current");
+    const done = flow.filter((step) => step.module === column.id && (flow.indexOf(step) < snap.stepIndex || snap.status === "DONE")).length;
+    const total = flow.filter((step) => step.module === column.id).length;
+    const name = mod ? t(lang, "bay_" + column.id) : column.id;
+    head.textContent = total ? `${name} ${done}/${total}` : name;
+    head.addEventListener("click", (event) => {
       event.stopPropagation();
-      const first = flow.find((step) => step.module === id);
-      flowPin = { module: id, stage: first?.stage };
+      const first = flow.find((step) => step.module === column.id);
+      if (!first) return;
+      flowPin = { module: column.id, stage: first.stage };
       renderStages(lang, snap, els, flow);
     });
-    mods.append(btn);
+    col.append(head);
+    for (const item of column.stages) {
+      const stage = stageById(item.id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "flow-stage";
+      if (!item.onRoute) btn.classList.add("is-off-route");
+      if (item.id === stageId && item.onRoute) btn.classList.add("is-current");
+      const stageSteps = flow.filter((step) => step.stage === item.id);
+      const stageDone = stageSteps.length > 0 && stageSteps.every((step) => flow.indexOf(step) < snap.stepIndex || snap.status === "DONE");
+      if (stageDone) btn.classList.add("is-done");
+      if (snap.status === "HOLD" && current.stage === item.id) {
+        btn.classList.add("is-hold");
+        btn.classList.remove("is-current");
+      }
+      const stageName = stage ? stage.name[langIndex] : item.id;
+      btn.textContent = `${stage?.code || ""} ${stageName}`;
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (!item.onRoute) return;
+        flowPin = { module: column.id, stage: item.id };
+        renderStages(lang, snap, els, flow);
+      });
+      col.append(btn);
+    }
+    map.append(col);
   }
-  els.stageRail.append(mods);
-  const stages = document.createElement("div");
-  stages.className = "flow-stages";
-  const stageIds = [];
-  for (const step of flow) {
-    if (step.module === moduleId && !stageIds.includes(step.stage)) stageIds.push(step.stage);
-  }
-  for (const id of stageIds) {
-    const stage = stageById(id);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "flow-stage";
-    if (id === stageId) btn.classList.add("is-current");
-    const name = stage ? stage.name[lang === "en" ? 2 : lang === "zh-CN" ? 1 : 0] : id;
-    btn.textContent = `${stage?.code || ""} ${name}`;
-    btn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      flowPin = { module: moduleId, stage: id };
-      renderStages(lang, snap, els, flow);
-    });
-    stages.append(btn);
-  }
-  els.stageRail.append(stages);
+  els.stageRail.append(map);
   const steps = document.createElement("div");
   steps.className = "flow-steps";
   let focus = null;
