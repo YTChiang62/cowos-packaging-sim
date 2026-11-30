@@ -9,6 +9,9 @@ import {
   FLOW,
   FLOW_ID,
   HOLDS,
+  MODULES,
+  STAGES,
+  TOOLS,
   OUTPUT_PRESENT,
   PORTS,
   LOAD_LOCAL_Z,
@@ -75,6 +78,8 @@ import { orderLots, orderMoves } from "../js/dispatch.js";
 import { EQ_STATES, Equipment, eqBlocksStart } from "../js/equip.js";
 import { buildKpi, buildKpiFromSession, shiftTarget } from "../js/kpi.js";
 import { V13_COPY_KEYS } from "../js/v13-i18n.js";
+import { V14_COPY_KEYS } from "../js/v14-i18n.js";
+import { nextAction, parkToolCounts, stageMapColumns } from "../js/ui.js";
 import { FRAME_BUDGET, castsShadow, selectWorkLights } from "../js/frame-budget.js";
 import { buildYield, isFinalTest } from "../js/yield.js";
 import { afterActionFigures, buildAfterAction, scenariosForProduct } from "../js/scenario.js";
@@ -1811,12 +1816,14 @@ check("a broken hud store falls back instead of throwing", readHud(memStore({ [H
 {
   const follow = applyPreset(defaultHudState(), "follow");
   check(
-    "follow preset shows the lot dock, tool dock, and compact kpi",
+    "follow preset opens the lot ticket and tucks the shift strip",
     follow.preset === "follow" &&
       follow.panels["lot-dock"].hidden === false &&
       follow.panels["tool-dock"].hidden === false &&
-      follow.panels["kpi-card"].hidden === false &&
-      follow.panels["ops-card"].hidden === false &&
+      follow.panels["mes-beats"].hidden === false &&
+      follow.panels["stage-rail"].hidden === false &&
+      follow.panels["kpi-card"].hidden === true &&
+      follow.panels["ops-card"].hidden === true &&
       follow.panels["facility-dock"].hidden === true &&
       follow.panels["ops-layers"].hidden === true
   );
@@ -1830,11 +1837,12 @@ check("a broken hud store falls back instead of throwing", readHud(memStore({ [H
       walkPreset.panels["tool-dock"].hidden === true &&
       walkPreset.panels["kpi-card"].hidden === true &&
       walkPreset.panels["ops-card"].hidden === true &&
-      walkPreset.panels["stage-rail"].hidden === true
+      walkPreset.panels["stage-rail"].hidden === true &&
+      walkPreset.panels["mes-beats"].hidden === true
   );
   const overview = applyPreset(walkPreset, "overview");
   check(
-    "overview preset keeps the tucked docks and shows kpi, ops, and layers",
+    "overview preset keeps the tucked docks and shows the shift strip, ops, and layers",
     overview.preset === "overview" &&
       presetCamera("overview") === "overview" &&
       presetCamera("follow") === "lot" &&
@@ -1842,7 +1850,18 @@ check("a broken hud store falls back instead of throwing", readHud(memStore({ [H
       overview.panels["facility-dock"].hidden === true &&
       overview.panels["kpi-card"].hidden === false &&
       overview.panels["ops-card"].hidden === false &&
-      overview.panels["ops-layers"].hidden === false
+      overview.panels["ops-layers"].hidden === false &&
+      overview.panels["stage-rail"].hidden === false &&
+      overview.panels["mes-beats"].hidden === true &&
+      overview.panels["tool-dock"].hidden === true
+  );
+  const densityOf = (state) => HUD_PANELS.map((panel) => (state.panels[panel.id].hidden ? "1" : "0")).join("");
+  check(
+    "the three hud presets do not share one density",
+    new Set([densityOf(overview), densityOf(follow), densityOf(walkPreset)]).size === 3 &&
+      overview.panels["kpi-card"].hidden !== follow.panels["kpi-card"].hidden &&
+      follow.panels["lot-dock"].hidden !== walkPreset.panels["lot-dock"].hidden &&
+      overview.panels["stage-rail"].hidden !== walkPreset.panels["stage-rail"].hidden
   );
   const presetStore = memStore();
   writeHud(follow, presetStore);
@@ -2676,6 +2695,95 @@ check(
       uiSrc.includes('setBlock("lot-narration-block"')
   );
   check("the empty lot line is the calm zh-TW sentence", t("zh-TW", "lotEmpty") === "這條線還沒有開批。" && staticText(page, "lotEmpty") === "這條線還沒有開批。");
+}
+
+{
+  for (const lang of ["zh-TW", "zh-CN", "en"]) {
+    for (const key of V14_COPY_KEYS) check(`${lang} has phase 2 copy ${key}`, hasOwnCopy(lang, key));
+  }
+  const quiet = new Session({ intensity: "none" });
+  check("a clean lot asks the trainee to advance this step", nextAction(quiet.snapshot()).key === "nextAdvance");
+  const paused = new Session({ scenario: "pause", intensity: "none" });
+  check("a paused crane tells the trainee to restore auto dispatch", nextAction(paused.snapshot()).key === "nextCranePaused");
+  const held = new Session({ scenario: "overlay", intensity: "none", role: "PE" });
+  check(
+    "an open hold tells the trainee to contain it",
+    held.hold?.phase === "contain" && nextAction(held.snapshot()).key === "nextHold"
+  );
+  check(
+    "disposition, transport, and a finished lot each have one next step",
+    nextAction({ status: "HOLD", hold: { phase: "disposition" } }).key === "nextDisposition" &&
+      nextAction({ status: "QUEUE", facility: { mode: "AUTO" }, awaitingTransport: true }).key === "nextCrane" &&
+      nextAction({ status: "DONE" }).key === "nextReview" &&
+      nextAction({ status: "QUEUE", step: { tool: "MET-34" }, eq: { "MET-34": "DOWN" }, facility: { mode: "AUTO" } }).key === "nextBlocked"
+  );
+  check("there is still one next-step sentence when no lot is open", nextAction(null).key === "nextOpen");
+
+  const counts = parkToolCounts();
+  const countSum = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  check(
+    "the park legend counts the 34 shared tools across M1–M5",
+    MODULES.map((mod) => mod.id).join(",") === "m1,m2,m3,m4,m5" &&
+      counts.m1 === 10 && counts.m2 === 6 && counts.m3 === 4 && counts.m4 === 6 && counts.m5 === 8 &&
+      countSum === TOOLS.length && TOOLS.length === 34
+  );
+  const fullMap = stageMapColumns(productById("HBX-100").flow);
+  const shortMap = stageMapColumns(productById("HBX-S12").flow);
+  const stageCount = (columns) => columns.reduce((sum, column) => sum + column.stages.length, 0);
+  check(
+    "the process map keeps all 18 stages in five parks",
+    fullMap.length === 5 && stageCount(fullMap) === STAGES.length && STAGES.length === 18 &&
+      fullMap.every((column) => column.onRoute) &&
+      shortMap.length === 5 && stageCount(shortMap) === 18 &&
+      shortMap.filter((column) => !column.onRoute).map((column) => column.id).join(",") === "m1,m3"
+  );
+
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/app.css", import.meta.url), "utf8");
+  const uiSrc = readFileSync(new URL("../js/ui.js", import.meta.url), "utf8");
+  const voiceToggles = page.match(/data-voice-toggle/g) || [];
+  const dispatchButtons = page.match(/data-dispatch="/g) || [];
+  const kpiAt = page.indexOf('id="kpi-card"');
+  const legendAt = page.indexOf('id="park-legend"');
+  check("the shift strip is one bar of cycle, output, availability, and target", page.includes('class="kpi-card shift-strip panel"') && page.includes('id="kpi-cycle"') && page.includes('id="kpi-throughput"') && page.includes('id="kpi-availability"') && page.includes('id="kpi-target"') && !page.includes("三個數字"));
+  check("dispatch lives on the lot ticket only", dispatchButtons.length === 2 && page.includes('id="dispatch-rule"') && !page.slice(kpiAt).includes("data-dispatch"));
+  check("voice has one control, on the lot ticket", voiceToggles.length === 1 && page.includes('id="btn-voice"') && page.includes('data-voice-toggle'));
+  check("the lot ticket carries one next action and the walk mode does not add a second ticket", page.includes('id="lot-next-action"') && page.includes('id="walk-next-action"') && page.includes('id="walk-chip"') && !page.slice(page.indexOf('id="walk-chip"'), page.indexOf('id="walk-hint"')).includes("data-dispatch") && !page.slice(page.indexOf('id="walk-chip"'), page.indexOf('id="walk-hint"')).includes("data-voice-toggle"));
+  check(
+    "the park legend is an APEX census of M1–M5, tool counts, and crane mode",
+    legendAt > 0 &&
+      page.includes("天車尚未出動") &&
+      page.includes(">M1<") && page.includes(">M5<") &&
+      page.includes("10 台") && page.includes("8 台") &&
+      uiSrc.includes("legendCrane") &&
+      !page.includes("DWG") && !page.includes("ISO 5") && !page.includes("live MES")
+  );
+  check("the 18-stage map is no longer a 148px scroller", !css.includes("max-height: 148px") && css.includes(".flow-map") && uiSrc.includes("stageMapColumns"));
+  check(
+    "overview and follow change map density, and walk keeps a single next-step chip",
+    css.includes('body[data-hud="overview"] .flow-steps { display: none; }') &&
+      css.includes('body[data-hud="follow"] .flow-steps { display: flex; }') &&
+      css.includes('body[data-hud="walk"] .walk-chip { display: block; }') &&
+      css.includes('body[data-hud="follow"] .park-legend') &&
+      css.includes('body[data-hud="walk"] .park-legend')
+  );
+  check(
+    "HOLD and the after-action use a large title instead of a pulsing alarm",
+    css.includes(".hold-card h1") &&
+      css.includes("font-size: 2rem") &&
+      css.includes("#aar-title") &&
+      !css.includes("animation: pulse") &&
+      !css.includes("@keyframes pulse")
+  );
+  const forbidden = ["fab24hr", "打工人的一天", "晶片的一生", "Glowmere", "螢火", "圖鑑", "02:47", "#c1121f", "#0447ff", "#ff4704", "Cleanroom Paper", "DWG FAB300", "Run a lot through the fab", "Annoying mode", "Fab Simulator", "fonts.googleapis", "IBM Plex Sans"];
+  const surface = [page, css, uiSrc, readFileSync(new URL("../js/v14-i18n.js", import.meta.url), "utf8")].join("\n");
+  for (const token of forbidden) {
+    check(`phase 2 surface does not carry “${token}”`, !surface.includes(token));
+  }
+  check(
+    "crane button labels are still exactly 自動派車 / 手動叫車 / 暫停",
+    page.includes(">自動派車</button>") && page.includes(">手動叫車</button>") && page.includes(">暫停</button>")
+  );
 }
 
 if (failed) {
