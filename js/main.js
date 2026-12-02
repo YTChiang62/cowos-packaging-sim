@@ -10,7 +10,7 @@ import { STATIONS } from "./route.js";
 import { buildOpsSnapshot, opsInputFromSession, readLayers, selectCompanion, writeLayers } from "./ops.js";
 import { scenariosForProduct } from "./scenario.js";
 import {
-  bindUI, renderAll, renderCatalog, renderCompanions, renderDispatch, renderFacility, renderKpi, renderOps, showTool, hideTool, showToast, showRadio, showDone,
+  bindUI, lotTrackLine, renderAll, renderCatalog, renderCompanions, renderDispatch, renderFacility, renderKpi, renderOps, showTool, hideTool, showToast, showRadio, showDone,
 } from "./ui.js";
 
 const canvas = document.getElementById("view");
@@ -104,6 +104,7 @@ function syncOps(force = false) {
   renderCompanions(state.lang, snap.companions, state.selectedLotId, state.session);
   renderDispatch(state.lang, state.session);
   paintEquipment();
+  state.companionLots = snap.companions;
 }
 
 function syncPresetUi() {
@@ -566,17 +567,66 @@ document.getElementById("btn-cam-walk").addEventListener("click", () => {
   if (plant.walking) plant.exitWalk();
   else plant.enterWalk();
 });
-document.getElementById("btn-cam-follow").addEventListener("click", (e) => {
-  const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
-  e.currentTarget.setAttribute("aria-pressed", String(on));
+function followLot(on) {
+  document.getElementById("btn-cam-follow").setAttribute("aria-pressed", String(on));
   document.getElementById("btn-cam-crane").setAttribute("aria-pressed", "false");
   plant.setFollow(on ? "lot" : false);
+  syncCameraSkip();
+}
+document.getElementById("btn-cam-follow").addEventListener("click", (e) => {
+  followLot(e.currentTarget.getAttribute("aria-pressed") !== "true");
 });
+document.getElementById("lot-track").addEventListener("click", () => {
+  followLot(true);
+});
+document.getElementById("btn-cam-skip").addEventListener("click", () => {
+  plant.skipCamera();
+  syncCameraSkip();
+});
+function onTermClick(event) {
+  const btn = event.target.closest?.(".term-help");
+  if (!btn) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const root = btn.closest("#lot-narration-block, #hold-layer");
+  const note = root?.querySelector(".term-note");
+  if (!note) return;
+  const id = btn.dataset.term;
+  const open = btn.getAttribute("aria-expanded") === "true";
+  root.querySelectorAll(".term-help[aria-expanded='true']").forEach((el) => el.setAttribute("aria-expanded", "false"));
+  if (open) {
+    note.hidden = true;
+    note.textContent = "";
+    note.dataset.term = "";
+    return;
+  }
+  btn.setAttribute("aria-expanded", "true");
+  note.hidden = false;
+  note.dataset.term = id;
+  note.textContent = t(state.lang, `term_${id}`);
+}
+document.getElementById("lot-dock")?.addEventListener("click", onTermClick);
+document.getElementById("hold-layer")?.addEventListener("click", onTermClick);
+function syncCameraSkip() {
+  const btn = document.getElementById("btn-cam-skip");
+  if (!btn) return;
+  btn.hidden = !plant.cameraMotionPending();
+}
+let trackLine = "";
+function syncTrack() {
+  const line = lotTrackLine(state.lang, state.session, state.selectedLotId, state.companionLots);
+  const el = document.getElementById("lot-track");
+  if (!el || line === trackLine) return;
+  trackLine = line;
+  el.hidden = !line;
+  el.textContent = line;
+}
 document.getElementById("btn-cam-crane").addEventListener("click", (e) => {
   const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
   e.currentTarget.setAttribute("aria-pressed", String(on));
   document.getElementById("btn-cam-follow").setAttribute("aria-pressed", "false");
   plant.setFollow(on ? "crane" : false);
+  syncCameraSkip();
 });
 document.getElementById("btn-cam-tool").addEventListener("click", () => {
   if (!state.session) return;
@@ -722,6 +772,8 @@ function loop(now) {
   const frameSnap = state.session ? state.session.facility.snapshot() : null;
   plant._frameSnap = frameSnap;
   plant.update(dt, spd);
+  syncCameraSkip();
+  syncTrack();
   renderFacility(state.lang, state.session, frameSnap);
   paintMorph();
   requestAnimationFrame(loop);

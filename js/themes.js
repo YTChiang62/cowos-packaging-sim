@@ -93,6 +93,7 @@ const DARK = {
     plenum: 0x1a3036,
     glass: 0x7fdad0,
   },
+  outline: 0xb7c4c8,
   label: LABEL_DARK,
 };
 
@@ -158,6 +159,7 @@ const NEUTRAL = {
     plenum: 0xc5d0d4,
     glass: 0xc5ddd8,
   },
+  outline: 0x243034,
   label: LABEL_NEUTRAL,
 };
 
@@ -180,14 +182,15 @@ const LIGHT = {
     speckle: "rgba(90,98,94,0.1)",
     seam: "rgba(120,128,122,0.12)",
     bayFill: "rgba(70,96,90,0.05)",
-    aisle: "rgba(36,52,58,0.72)",
-    aisleBand: "rgba(64,84,88,0.075)",
-    aisleEdge: "rgba(42,62,68,0.45)",
-    loop: "rgba(150,116,68,0.55)",
-    loopWidth: 14,
-    boundary: "rgba(110,122,116,0.55)",
+    aisle: "rgba(22,30,34,0.9)",
+    aisleBand: "rgba(28,40,44,0.28)",
+    aisleEdge: "rgba(18,26,30,0.82)",
+    aisleHalf: 4.8,
+    loop: "rgba(24,36,40,0.82)",
+    loopWidth: 16,
+    boundary: "rgba(40,52,48,0.72)",
     bayAlpha: 1,
-    bayLine: 16,
+    bayLine: 8,
     parkInk: "#14201c",
     parkHalo: "rgba(255,255,255,0.94)",
     aisleWidth: 12,
@@ -196,21 +199,21 @@ const LIGHT = {
   },
   skirt: 0xe7eae6,
   wall: { color: 0xd7e0db, opacity: 0.16 },
-  bayGlass: { color: 0xd5ebe4, opacity: 0.12 },
-  bayFrame: 0x8a6840,
+  bayGlass: { color: 0xd5d9d6, opacity: 0.1 },
+  bayFrame: 0x7d847f,
   bays: {
-    m1: 0xe08a3c,
-    m2: 0x2ea898,
-    m3: 0x6d84d6,
-    m4: 0xe2b03a,
-    m5: 0xd46562,
+    m1: 0xddd4c6,
+    m2: 0xd2ddd6,
+    m3: 0xd3d7e3,
+    m4: 0xe3dcc8,
+    m5: 0xe1d3d1,
   },
   parkEdge: {
-    m1: 0x6a320e,
-    m2: 0x0c4e46,
-    m3: 0x24306e,
-    m4: 0x6a4a08,
-    m5: 0x6a2828,
+    m1: 0x8a8378,
+    m2: 0x747e78,
+    m3: 0x747884,
+    m4: 0x8a8474,
+    m5: 0x847876,
   },
   facility: {
     returnFloor: 0x9bb4b8,
@@ -228,6 +231,7 @@ const LIGHT = {
     plenum: 0xd5e6ea,
     glass: 0xd5ebe4,
   },
+  outline: 0x1a2428,
   label: LABEL_LIGHT,
 };
 
@@ -395,8 +399,9 @@ export function paintFloor(g, size, palette, bays, accents, layout) {
   const aisleX1 = toPx(42, minX, worldW);
   const aisleZ = toPx(0, minZ, worldD);
   if (floor.aisleBand) {
-    const z0 = toPx(-3.2, minZ, worldD);
-    const z1 = toPx(3.2, minZ, worldD);
+    const half = floor.aisleHalf ?? 3.2;
+    const z0 = toPx(-half, minZ, worldD);
+    const z1 = toPx(half, minZ, worldD);
     g.fillStyle = floor.aisleBand;
     g.fillRect(aisleX0, Math.min(z0, z1), aisleX1 - aisleX0, Math.abs(z1 - z0));
     if (floor.aisleEdge) {
@@ -521,6 +526,10 @@ export function applyTheme(plant, id, storage) {
       }
       rec.label?.userData?.setPlate?.(palette.label);
     }
+  }
+  if (palette.outline != null) {
+    paintColor(plant.planMat?.color, palette.outline);
+    paintColor(plant.outlineMat?.color, palette.outline);
   }
 
   plant.opsView?.setPlate?.(palette.label);

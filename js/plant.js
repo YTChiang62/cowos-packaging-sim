@@ -5,7 +5,8 @@ import { FLOW, HOLD_AT, PARKS, RAIL_NODES, RAIL_Y, TOOLS, stationById } from "./
 import { motion, smooth, specForMorph, useProfile } from "./morph.js";
 import { Workpiece } from "./product.js";
 import { seedCarriers } from "./warehouse.js";
-import { STOW_ANCHOR, buildTool, carrierShell, poseTool } from "./tools.js";
+import { OUTLINE_MAT, PLAN_MAT, STOW_ANCHOR, buildTool, carrierShell, poseTool } from "./tools.js";
+import { FOLLOW_SKIP_GAP, followMotionPending, followSkipPose, lotBeaconColor } from "./tracking.js";
 import { buildAvatar, poseAvatar, setAvatarRole } from "./avatar.js";
 import { FACILITY_ROOMS, OVERVIEW_CAMERA, PLANT_FLOOR, PLANT_WALLS, RETURN_AIR, WalkController } from "./walk.js";
 import { applyTheme, paintFloor, readThemeId } from "./themes.js";
@@ -177,6 +178,7 @@ export class Plant {
     this._opsLayers = null;
     this.selectedLotId = null;
     this._followVec = new THREE.Vector3();
+    this._followGap = 0;
     this._desired = new THREE.Vector3();
     this._lotOffset = new THREE.Vector3(6, 5.5, 7);
     this._craneOffset = new THREE.Vector3(8, 7, 9);
@@ -225,6 +227,9 @@ export class Plant {
     this.inspectRing.rotation.x = -Math.PI / 2;
     this.inspectRing.visible = false;
     this.scene.add(this.inspectRing);
+    this.planMat = PLAN_MAT;
+    this.outlineMat = OUTLINE_MAT;
+    this._buildLotBeacon();
     this._bindWalkInput();
     applyTheme(this, readThemeId(browserStore()));
     this.showLot("bank", TOOLS[0].id, "FOUP");
@@ -998,6 +1003,109 @@ export class Plant {
     if (on === "crane" || on === "lot") this.follow = on;
     else this.follow = on ? "lot" : false;
     this.controls.enabled = !this.follow && !this.walking;
+    if (this.follow) {
+      this._camTween = null;
+      this._followGap = FOLLOW_SKIP_GAP + 1;
+    }
+  }
+
+  _cameraMotion() {
+    const tween = this._camTween
+      ? {
+        toP: [this._camTween.toP.x, this._camTween.toP.y, this._camTween.toP.z],
+        toT: [this._camTween.toT.x, this._camTween.toT.y, this._camTween.toT.z],
+      }
+      : null;
+    let lotTarget = null;
+    let craneTarget = null;
+    if (this.follow === "lot" || this.follow === true) {
+      const at = this._followTarget();
+      lotTarget = [at.x, at.y, at.z];
+    } else if (this.follow === "crane" && this._snap?.vehicles?.length) {
+      const active = this._snap.vehicles.find((v) => v.state !== "idle" && v.state !== "paused") || this._snap.vehicles[0];
+      craneTarget = [active.x, 2.4, active.z];
+    }
+    return {
+      tween,
+      follow: this.follow,
+      followGap: this._followGap || 0,
+      lotTarget,
+      lotOffset: [this._lotOffset.x, this._lotOffset.y, this._lotOffset.z],
+      craneTarget,
+      craneOffset: [this._craneOffset.x, this._craneOffset.y, this._craneOffset.z],
+    };
+  }
+
+  cameraMotionPending() {
+    return followMotionPending(this._cameraMotion());
+  }
+
+  skipCamera() {
+    const pose = followSkipPose(this._cameraMotion());
+    if (!pose) return false;
+    this.camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
+    this.controls.target.set(pose.look[0], pose.look[1], pose.look[2]);
+    this.camera.lookAt(this.controls.target);
+    this._camTween = null;
+    this._followGap = 0;
+    return true;
+  }
+
+  _buildLotBeacon() {
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.85, 1.15, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0x243028,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+    const pin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 2.4, 8),
+      new THREE.MeshBasicMaterial({ color: 0x243028 }),
+    );
+    pin.position.y = 1.25;
+    group.add(ring, pin);
+    group.visible = false;
+    this.scene.add(group);
+    this.lotBeacon = group;
+    this._beaconRing = ring;
+    this._beaconPin = pin;
+  }
+
+  _syncLotBeacon() {
+    if (!this.lotBeacon) return;
+    const session = this.session;
+    if (!session?.lot) {
+      this.lotBeacon.visible = false;
+      return;
+    }
+    let at = this._followTarget();
+    const toolId = !this.selectedLotId || this.selectedLotId === session.lot.id
+      ? session.step?.()?.tool
+      : null;
+    if (toolId && this.tools.has(toolId)) {
+      if (!this._beaconAt) this._beaconAt = new THREE.Vector3();
+      at = this.loadportWorld(toolId, this._beaconAt);
+    }
+    this.lotBeacon.visible = true;
+    this.lotBeacon.position.set(at.x, 0, at.z);
+    let status = session.status;
+    let eq = null;
+    if (this.selectedLotId && this.selectedLotId !== session.lot.id) {
+      status = null;
+    } else {
+      const tool = session.step?.()?.tool;
+      eq = tool && session.eqState ? session.eqState(tool) : null;
+    }
+    const color = lotBeaconColor(status, eq);
+    this._beaconRing.material.color.setHex(color);
+    this._beaconPin.material.color.setHex(color);
   }
 
   focusOverview() {
@@ -1236,13 +1344,18 @@ export class Plant {
       this.camera.position.lerpVectors(tw.fromP, tw.toP, k);
       this.controls.target.lerpVectors(tw.fromT, tw.toT, k);
       this.camera.lookAt(this.controls.target);
-      if (k >= 1) this._camTween = null;
+      this._followGap = this.camera.position.distanceTo(tw.toP);
+      if (k >= 1) {
+        this._camTween = null;
+        this._followGap = 0;
+      }
     } else if (this.follow === "lot" || this.follow === true) {
       const target = this._followTarget();
       const desired = this._desired.copy(target).add(this._lotOffset);
       this.camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
       this.controls.target.lerp(target, 1 - Math.pow(0.001, dt));
       this.camera.lookAt(this.controls.target);
+      this._followGap = this.camera.position.distanceTo(desired);
     } else if (this.follow === "crane" && this._snap?.vehicles?.length) {
       const active = this._snap.vehicles.find((v) => v.state !== "idle" && v.state !== "paused") || this._snap.vehicles[0];
       const target = this._craneTarget.set(active.x, 2.4, active.z);
@@ -1250,8 +1363,10 @@ export class Plant {
       this.camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
       this.controls.target.lerp(target, 1 - Math.pow(0.001, dt));
       this.camera.lookAt(this.controls.target);
+      this._followGap = this.camera.position.distanceTo(desired);
     } else {
       this.controls.update();
+      this._followGap = 0;
     }
 
     this._stepHandoff(scaled);
@@ -1326,6 +1441,7 @@ export class Plant {
     });
     this.companions?.pose(dt);
     this._budgetWorkLights();
+    this._syncLotBeacon();
 
     this.renderer.render(this.scene, this.camera);
   }

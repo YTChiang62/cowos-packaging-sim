@@ -1105,7 +1105,32 @@ body.theme-neutral #grain { opacity: 0.035; }
   gap: 6px;
   padding: 8px;
   border-radius: 20px;
+  z-index: 7;
 }
+.cam-dock [hidden] { display: none !important; }
+.cam-dock .lot-track {
+  white-space: normal;
+  line-height: 1.35;
+  max-width: 168px;
+}
+.term-help {
+  appearance: none;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 1px;
+  cursor: pointer;
+}
+.term-help[aria-expanded="true"] { font-weight: 650; }
+.term-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.term-note[hidden] { display: none !important; }
 .cam-dock button {
   appearance: none;
   border: 0;
@@ -1366,7 +1391,15 @@ body.theme-neutral #grain { opacity: 0.035; }
   .lot-dock { width: calc(100% - 32px); max-height: 34%; }
   .facility-dock { top: auto; bottom: 120px; width: calc(100% - 32px); max-height: 28%; }
   .tool-dock { top: auto; bottom: 130px; right: var(--safe); width: calc(100% - 32px); }
-  .cam-dock { display: none; }
+  .cam-dock {
+    display: flex;
+    right: var(--safe);
+    bottom: 132px;
+    z-index: 8;
+  }
+  .cam-dock #btn-cam-overview,
+  .cam-dock #btn-cam-walk,
+  .cam-dock #btn-cam-tool { display: none; }
   .kpi-card { top: 72px; left: var(--safe); right: var(--safe); width: auto; }
   .preset-dock { left: var(--safe); right: auto; top: auto; bottom: 86px; }
   .ops-card { top: auto; right: var(--safe); bottom: 168px; width: min(280px, calc(100% - 32px)); }
@@ -1691,6 +1724,9 @@ body[data-hud="follow"] .lot-dock {
 body[data-hud="follow"] .park-legend,
 body[data-hud="walk"] .park-legend { display: none !important; }
 body[data-hud="walk"] .walk-chip { display: block; }
+body[data-hud="walk"] .cam-dock #btn-cam-overview,
+body[data-hud="walk"] .cam-dock #btn-cam-walk,
+body[data-hud="walk"] .cam-dock #btn-cam-tool { display: none; }
 body[data-hud="walk"] .hud-strip { display: none; }
 body[data-hud="walk"] .walk-hint { top: 168px; }
 body[data-hud="walk"] .toast { top: 248px; }

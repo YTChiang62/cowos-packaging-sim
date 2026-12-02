@@ -79,7 +79,11 @@ import { EQ_STATES, Equipment, eqBlocksStart } from "../js/equip.js";
 import { buildKpi, buildKpiFromSession, shiftTarget } from "../js/kpi.js";
 import { V13_COPY_KEYS } from "../js/v13-i18n.js";
 import { V14_COPY_KEYS } from "../js/v14-i18n.js";
-import { nextAction, parkToolCounts, stageMapColumns } from "../js/ui.js";
+import { V15_COPY_KEYS } from "../js/v15-i18n.js";
+import { lotTrackLine, nextAction, parkToolCounts, stageMapColumns } from "../js/ui.js";
+import { TERM_MATCH, findTerms } from "../js/terms.js";
+import { FOLLOW_SKIP_GAP, followMotionPending, followSkipPose, lotBeaconColor } from "../js/tracking.js";
+import { PORT_ANCHOR, PORT_PLATE, PLAN_PLATE, silhouetteInside } from "../js/silhouette.js";
 import { FRAME_BUDGET, castsShadow, selectWorkLights } from "../js/frame-budget.js";
 import { buildYield, isFinalTest } from "../js/yield.js";
 import { afterActionFigures, buildAfterAction, scenariosForProduct } from "../js/scenario.js";
@@ -1117,8 +1121,12 @@ check(
     return (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
   };
   check(
-    "light process parks are five distinct color blocks",
-    new Set(ids.map((id) => lightBays[id])).size === 5 && ids.every((id) => chroma(lightBays[id]) > 0.28)
+    "light process parks stay distinct but quiet",
+    new Set(ids.map((id) => lightBays[id])).size === 5 &&
+      ids.every((id) => {
+        const c = chroma(lightBays[id]);
+        return c < 0.16 && c > 0.03 && luminance(lightBays[id]) > 0.78;
+      })
   );
 }
 
@@ -2780,6 +2788,111 @@ check(
   for (const token of forbidden) {
     check(`phase 2 surface does not carry “${token}”`, !surface.includes(token));
   }
+  check(
+    "crane button labels are still exactly 自動派車 / 手動叫車 / 暫停",
+    page.includes(">自動派車</button>") && page.includes(">手動叫車</button>") && page.includes(">暫停</button>")
+  );
+}
+
+{
+  const light = paletteOf("light");
+  const dark = paletteOf("dark");
+  const aisle = String(light.floor.aisle).match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)/);
+  const aisleLuma = aisle
+    ? (0.2126 * Number(aisle[1]) + 0.7152 * Number(aisle[2]) + 0.0722 * Number(aisle[3])) / 255
+    : 1;
+  check(
+    "light aisles are darker than the quiet parks",
+    !!aisle && Number(aisle[4]) >= 0.75 && aisleLuma < 0.22 &&
+      ["m1", "m2", "m3", "m4", "m5"].every((id) => luminance(light.bays[id]) - aisleLuma > 0.55)
+  );
+  check(
+    "light circulation is not a copper loop and the bay frame is quiet",
+    !String(light.floor.loop).includes("150,116,68") &&
+      light.bayFrame !== 0x8a6840 &&
+      light.floor.aisleHalf > 3.2
+  );
+  const plateLuma = (color) => {
+    const rgb = String(color).match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (!rgb) return luminance(parseInt(String(color).slice(1), 16));
+    return (0.2126 * Number(rgb[1]) + 0.7152 * Number(rgb[2]) + 0.0722 * Number(rgb[3])) / 255;
+  };
+  check(
+    "light plates and outlines are dark ink, and dark plates and outlines stay light enough to read",
+    luminance(light.outline) < 0.2 && luminance(dark.outline) > 0.45 &&
+      plateLuma(light.label.fill) > 0.85 && plateLuma(dark.label.fill) < 0.2
+  );
+  check(
+    "tool silhouettes and carrier ports stay inside the walk solid",
+    PORT_ANCHOR.z === LOAD_LOCAL_Z &&
+      PORT_PLATE.z > PLAN_PLATE.z + PLAN_PLATE.d / 2 - 0.05 &&
+      silhouetteInside(TOOL_HALF_X, TOOL_Z_MIN, TOOL_Z_MAX)
+  );
+  check("a lot mark uses run, queue, hold, and down — not a decorative accent", lotBeaconColor("RUN") === 0x1c7a45 && lotBeaconColor("QUEUE") === 0xa97820 && lotBeaconColor("HOLD") === 0xb42332 && lotBeaconColor("IDLE", "DOWN") === 0xb42332 && lotBeaconColor("RUN") !== 0x3ee0c0);
+  const far = { x: 0, y: 0, z: 0 };
+  const pose = followSkipPose({
+    follow: "lot",
+    followGap: FOLLOW_SKIP_GAP + 2,
+    lotTarget: [1, 2, 3],
+    lotOffset: [6, 5.5, 7],
+  });
+  check(
+    "follow motion can be skipped to the lot",
+    followMotionPending({ follow: "lot", followGap: FOLLOW_SKIP_GAP + 1 }) === true &&
+      followMotionPending({ follow: "lot", followGap: 0.1 }) === false &&
+      followMotionPending({ tween: { toP: [0, 0, 0], toT: [0, 0, 0] } }) === true &&
+      pose.position.join(",") === "7,7.5,10" && pose.look.join(",") === "1,2,3"
+  );
+  check(
+    "a settled camera is not waiting on a skip",
+    followSkipPose({ follow: false, followGap: 0, lotTarget: [far.x, far.y, far.z], lotOffset: [1, 1, 1] }) === null
+  );
+
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/app.css", import.meta.url), "utf8");
+  const uiSrc = readFileSync(new URL("../js/ui.js", import.meta.url), "utf8");
+  const mainSrc = readFileSync(new URL("../js/main.js", import.meta.url), "utf8");
+  check("follow lot and follow crane stay in the dock", page.includes('id="btn-cam-follow"') && page.includes('id="btn-cam-crane"') && page.includes(">跟隨批次</button>") && page.includes(">跟隨天車</button>"));
+  check("the camera dock is not removed with display:none", !/\.cam-dock\s*\{[^}]*display:\s*none/.test(css));
+  check("narrow and walk layouts still keep the follow buttons", css.includes(".cam-dock #btn-cam-overview") && !css.includes("#btn-cam-follow { display: none") && !css.includes("#btn-cam-crane { display: none"));
+  check("skip and the lot hint are on the dock", page.includes('id="btn-cam-skip"') && page.includes('id="lot-track"') && page.includes(">跳過</button>") && mainSrc.includes("skipCamera") && mainSrc.includes("lotTrackLine"));
+  check(
+    "term help sits under the narration and on the hold sheet",
+    page.includes('id="term-note"') && page.includes('id="hold-term-note"') && uiSrc.includes("fillTermText") && uiSrc.includes("paintTerms")
+  );
+  const step = productById("HBX-100").flow[0];
+  for (const lang of ["zh-TW", "zh-CN", "en"]) {
+    const spoken = narrationScript(lang, step, productById("HBX-100"));
+    const hits = findTerms(spoken, lang);
+    check(`${lang} narration of the first step exposes a term`, hits.length > 0 && hits.every((hit) => t(lang, `term_${hit.id}`) !== `term_${hit.id}`));
+    check(`${lang} hold kicker exposes HOLD`, findTerms(t(lang, "holdKicker"), lang).some((hit) => hit.id === "hold"));
+    check(`${lang} OCAP label exposes OCAP`, findTerms(t(lang, "ocapLabel"), lang).some((hit) => hit.id === "ocap"));
+  }
+  const both = findTerms("先做 CoWoS，再看 CoW。", "zh-TW");
+  check("CoWoS is not also marked as CoW", both.map((hit) => hit.id).join(",") === "cowos,cow" && both[0].label === "CoWoS" && both[1].label === "CoW");
+  for (const lang of ["zh-TW", "zh-CN", "en"]) {
+    for (const key of V15_COPY_KEYS) check(`${lang} has phase 3 copy ${key}`, hasOwnCopy(lang, key));
+    const ids = new Set(TERM_MATCH[lang].map((spec) => spec.id));
+    for (const id of ids) {
+      const sentence = t(lang, `term_${id}`);
+      check(`${lang} term ${id} is one short sentence`, sentence.length > 12 && sentence.length < 180 && !sentence.includes("\n") && /[。.]/.test(sentence));
+    }
+  }
+  const hero = new Session({ intensity: "none" });
+  const line = lotTrackLine("zh-TW", hero, null, []);
+  check("the lot hint names the tool and the park", line.includes(hero.step().tool) && line.includes(String(hero.step().module).toUpperCase()) && line.includes(hero.lot.id));
+  check("a selected companion is what the hint follows", lotTrackLine("en", hero, "MATE-1", [{ id: "MATE-1", tool: "TCB-32" }]).includes("TCB-32"));
+
+  const surface = [
+    page,
+    css,
+    uiSrc,
+    readFileSync(new URL("../js/v15-i18n.js", import.meta.url), "utf8"),
+    readFileSync(new URL("../js/terms.js", import.meta.url), "utf8"),
+  ].join("\n");
+  const forbidden = ["fab24hr", "打工人的一天", "晶片的一生", "Glowmere", "螢火", "圖鑑", "02:47", "#0447ff", "#ff4704", "Cleanroom Paper", "DWG FAB300", "Run a lot through the fab", "Annoying mode", "Fab Simulator", "fonts.googleapis", "IBM Plex Sans", "Geist"];
+  for (const token of forbidden) check(`phase 3 surface does not carry “${token}”`, !surface.includes(token));
+  check("phase 3 does not switch the font stack to Inter", !/font-family:[^;}]*\bInter\b/.test(css) && !page.includes("fonts.googleapis"));
   check(
     "crane button labels are still exactly 自動派車 / 手動叫車 / 暫停",
     page.includes(">自動派車</button>") && page.includes(">手動叫車</button>") && page.includes(">暫停</button>")

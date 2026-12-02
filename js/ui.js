@@ -1,6 +1,7 @@
 import { PRODUCTS, parkSpan } from "./catalog.js";
 import { orderLots } from "./dispatch.js";
 import { t, applyStaticI18n, LANG_LABEL } from "./i18n.js";
+import { fillTermText, findTerms } from "./terms.js";
 import { buildKpiFromSession } from "./kpi.js";
 import { BEATS, STEPS } from "./mes.js";
 import { MODULES, PORTS, STAGES, STATIONS, TOOLS, moduleById, recipeById, stageById } from "./route.js";
@@ -106,11 +107,47 @@ function paintVoice(lang, session) {
     const label = t(lang, on ? "voiceOn" : "voiceOff");
     if (btn.textContent !== label) btn.textContent = label;
   });
-  for (const id of ["lot-narration", "ops-narration"]) {
-    const el = document.getElementById(id);
-    if (el && el.textContent !== text) el.textContent = text;
-  }
+  paintTerms(document.getElementById("lot-narration"), text, lang, "term-note");
+  const ops = document.getElementById("ops-narration");
+  if (ops && ops.textContent !== text) ops.textContent = text;
   setBlock("lot-narration-block", text.trim().length > 0);
+}
+
+function paintTerms(el, text, lang, noteId) {
+  if (!el) return;
+  const value = text || "";
+  const key = `${lang}\u0000${value}`;
+  const hits = findTerms(value, lang).length;
+  const have = el.querySelectorAll(".term-help").length;
+  if (el.dataset.termKey === key && have === hits) return;
+  const changed = el.dataset.termKey !== key;
+  el.dataset.termKey = key;
+  fillTermText(el, value, lang);
+  if (!noteId) return;
+  const note = document.getElementById(noteId);
+  if (!note) return;
+  if (changed) {
+    note.hidden = true;
+    note.textContent = "";
+    note.dataset.term = "";
+    return;
+  }
+  const open = note.dataset.term;
+  if (!open || note.hidden) return;
+  const btn = el.querySelector(`.term-help[data-term="${open}"]`);
+  if (btn) btn.setAttribute("aria-expanded", "true");
+}
+
+export function lotTrackLine(lang, session, selectedLotId, companions) {
+  if (!session?.lot) return "";
+  const mate = selectedLotId && selectedLotId !== session.lot.id && Array.isArray(companions)
+    ? companions.find((lot) => lot.id === selectedLotId)
+    : null;
+  if (mate?.tool) return t(lang, "trackMate", { id: mate.id, tool: mate.tool });
+  const step = typeof session.step === "function" ? session.step() : null;
+  if (!step?.tool) return t(lang, "trackNone");
+  const park = String(step.module || "").toUpperCase();
+  return t(lang, "trackHere", { id: session.lot.id, tool: step.tool, park });
 }
 
 function paintProduct(lang, session) {
@@ -450,16 +487,19 @@ export function renderHold(lang, session, els) {
   const phase = document.getElementById("hold-phase");
   if (!hold || hold.waiting) {
     els.holdLayer.hidden = true;
-    if (phase) phase.textContent = "";
     return;
   }
   els.holdLayer.hidden = false;
-  els.holdKicker.textContent = t(lang, "holdKicker");
-  els.holdTitle.textContent = t(lang, `hold_${hold.id}_title`);
-  els.holdSym.textContent = t(lang, `hold_${hold.id}_sym`);
-  if (phase) {
-    phase.textContent = t(lang, hold.phase === "disposition" ? "holdPhaseChoose" : "holdPhaseContain");
-  }
+  const kicker = t(lang, "holdKicker");
+  const title = t(lang, `hold_${hold.id}_title`);
+  const sym = t(lang, `hold_${hold.id}_sym`);
+  const phaseText = t(lang, hold.phase === "disposition" ? "holdPhaseChoose" : "holdPhaseContain");
+  paintTerms(els.holdKicker, kicker, lang, "hold-term-note");
+  paintTerms(els.holdTitle, title, lang, "hold-term-note");
+  paintTerms(els.holdSym, sym, lang, "hold-term-note");
+  if (phase) paintTerms(phase, phaseText, lang, "hold-term-note");
+  const ocap = document.querySelector("#hold-layer [data-i18n='ocapLabel']");
+  if (ocap) paintTerms(ocap, t(lang, "ocapLabel"), lang, "hold-term-note");
   els.holdActions.innerHTML = "";
   if (hold.phase !== "disposition") {
     const contain = document.createElement("button");

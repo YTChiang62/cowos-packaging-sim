@@ -104,6 +104,7 @@
       <div class="meta span2" id="lot-narration-block" hidden>
         <dt data-i18n="narrationLabel">語音說明</dt>
         <dd id="lot-narration" class="lot-narration"></dd>
+        <p id="term-note" class="term-note" hidden></p>
       </div>
       <div class="meta span2">
         <dt data-i18n="metaSites">站點良品</dt>
@@ -309,10 +310,12 @@
   </div>
 
   <div class="cam-dock panel" id="cam-dock">
-    <button type="button" id="btn-cam-overview" data-i18n="camOverview">總覽</button>
-    <button type="button" id="btn-cam-walk" aria-pressed="false" data-i18n="camWalk">步行參觀</button>
+    <button type="button" id="lot-track" class="lot-track" hidden>這批還沒有停靠的機台。</button>
     <button type="button" id="btn-cam-follow" aria-pressed="false" data-i18n="camFollow">跟隨批次</button>
     <button type="button" id="btn-cam-crane" aria-pressed="false" data-i18n="camCrane">跟隨天車</button>
+    <button type="button" id="btn-cam-skip" data-i18n="camSkip" hidden>跳過</button>
+    <button type="button" id="btn-cam-overview" data-i18n="camOverview">總覽</button>
+    <button type="button" id="btn-cam-walk" aria-pressed="false" data-i18n="camWalk">步行參觀</button>
     <button type="button" id="btn-cam-tool" data-i18n="camTool">看當前站</button>
   </div>
 
@@ -390,6 +393,7 @@
       <h1 id="hold-title">—</h1>
       <p class="hold-sym" id="hold-sym">—</p>
       <p class="hold-phase" id="hold-phase"></p>
+      <p id="hold-term-note" class="term-note" hidden></p>
       <div class="field-label" data-i18n="ocapLabel">OCAP 處置</div>
       <div class="ocap" id="hold-actions"></div>
     </div>
