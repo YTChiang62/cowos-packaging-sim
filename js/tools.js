@@ -1,5 +1,13 @@
 import * as THREE from "three";
 import { box, cyl, mat } from "./mat.js";
+import {
+  BODY_EDGE,
+  PLAN_PLATE,
+  PORT_ANCHOR,
+  PORT_EDGE,
+  PORT_FRAME,
+  PORT_PLATE,
+} from "./silhouette.js";
 import { TOOL_VISUAL_SCALE, toolScaleShiftZ } from "./walk.js";
 
 /** Traveling carriers grow a little with the tools so a FOUP still fills the port. */
@@ -67,6 +75,41 @@ const VISUAL_FAMILY = {
   probe: "diebank",
 };
 
+/** Shared plan ink. applyTheme recolors it with the palette outline. */
+export const PLAN_MAT = new THREE.MeshBasicMaterial({
+  color: 0x1a2428,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+});
+export const OUTLINE_MAT = new THREE.LineBasicMaterial({ color: 0x1a2428 });
+
+function quietMesh(mesh) {
+  if (!mesh) return mesh;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.userData.detail = "keep";
+  return mesh;
+}
+
+function addEdge(group, spec) {
+  const line = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(spec.w, spec.h, spec.d)),
+    OUTLINE_MAT,
+  );
+  line.position.set(spec.x, spec.y, spec.z);
+  line.userData.detail = "keep";
+  group.add(line);
+  return line;
+}
+
+function placePlan(group) {
+  quietMesh(box(group, PLAN_PLATE.w, PLAN_PLATE.h, PLAN_PLATE.d, PLAN_MAT, PLAN_PLATE.x, PLAN_PLATE.y, PLAN_PLATE.z));
+  quietMesh(box(group, PORT_PLATE.w, PORT_PLATE.h, PORT_PLATE.d, PLAN_MAT, PORT_PLATE.x, PORT_PLATE.y, PORT_PLATE.z));
+  addEdge(group, BODY_EDGE);
+  addEdge(group, PORT_EDGE);
+}
+
 const OVEN_GLOW = {
   anneal: 0xe08a3a,
   subbake: 0xc47a32,
@@ -98,30 +141,16 @@ function gantry(chuck) {
   box(chuck, 2.15, 0.055, 0.06, COPPER, 0, 1.05, 0);
 }
 
-function loadPort(group, parts, accent) {
-  const port = new THREE.Group();
-  port.position.set(0, 0, 1.55);
-  box(port, 1.12, 0.08, 0.56, DARK, 0, 0.5, -0.06);
-  box(port, 0.04, 0.028, 0.5, STEEL, -0.26, 0.56, -0.06);
-  box(port, 0.04, 0.028, 0.5, STEEL, 0.26, 0.56, -0.06);
-  box(port, 0.055, 0.88, 0.055, STEEL, -0.5, 0.96, -0.02);
-  box(port, 0.055, 0.88, 0.055, STEEL, 0.5, 0.96, -0.02);
-  box(port, 1.08, 0.05, 0.05, STEEL, 0, 1.38, -0.02);
-  box(port, 0.82, 0.7, 0.028, DARK, 0, 0.96, 0.02);
-  const door = box(port, 0.74, 0.62, 0.03, mat(accent, {
-    roughness: 0.18, metalness: 0.22, transparent: true, opacity: 0.4,
-  }), 0, 0.96, 0.05);
-  box(port, 0.2, 0.11, 0.018, WINDOW, 0, 1.12, 0.075);
-  const padMat = mat(0x245850, { emissive: accent, emissiveIntensity: 0.2, roughness: 0.42 });
-  box(port, 0.48, 0.028, 0.32, padMat, 0, 0.57, -0.08);
-  cyl(port, 0.016, 0.016, 0.016, mat(0x3ee0c0, { emissive: 0x3ee0c0, emissiveIntensity: 0.75 }), -0.16, 0.6, 0.12, 8);
-  cyl(port, 0.016, 0.016, 0.016, mat(0xf0c14b, { emissive: 0xf0c14b, emissiveIntensity: 0.4 }), 0.16, 0.6, 0.12, 8);
-  box(port, 0.15, 0.2, 0.1, BODY, 0.68, 0.74, -0.02);
-  box(port, 0.07, 0.04, 0.016, mat(accent, { emissive: accent, emissiveIntensity: 0.5, roughness: 0.3 }), 0.68, 0.8, 0.04);
-  for (let i = 0; i < 4; i++) cyl(port, 0.009, 0.009, 0.025, STEEL, 0.62 + i * 0.038, 0.66, 0.04, 6);
-  group.add(port);
+function loadPort(group, parts) {
+  placePlan(group);
+  const padMat = mat(0x243028, { emissive: 0xd7e0e4, emissiveIntensity: 0.12, roughness: 0.45, metalness: 0.25 });
+  for (const spec of PORT_FRAME) {
+    const material = spec.role === "pad" ? padMat : spec.role === "dark" ? DARK : STEEL;
+    quietMesh(box(group, spec.w, spec.h, spec.d, material, spec.x, spec.y, spec.z));
+  }
+  const door = quietMesh(box(group, 0.78, 0.74, 0.028, WINDOW, 0, 1.05, 1.64));
   const anchor = new THREE.Object3D();
-  anchor.position.set(0, 0.72, 1.55);
+  anchor.position.set(PORT_ANCHOR.x, PORT_ANCHOR.y, PORT_ANCHOR.z);
   group.add(anchor);
   parts.door = door;
   parts.pad = padMat;
@@ -476,7 +505,7 @@ export function buildTool(station) {
   const accent = mat(accentHex, { emissive: accentHex, emissiveIntensity: 0.16, roughness: 0.35, metalness: 0.45 });
 
   box(group, 2.7, 0.2, 2.35, DARK, 0, 0.1, -0.08);
-  box(group, 2.64, 0.04, 0.05, accent, 0, 0.22, 1.02);
+  quietMesh(box(group, 2.64, 0.04, 0.05, PLAN_MAT, 0, 0.22, 1.02));
 
   const chuck = new THREE.Group();
   chuck.position.set(0, 0.72, -0.05);
@@ -489,7 +518,7 @@ export function buildTool(station) {
     table: null, contactor: null, optics: null, glow: null, sweep: null,
     wheel: null, needle: null, laser: null, ovenDoor: null, roll: null,
   };
-  const load = loadPort(group, parts, accentHex);
+  const load = loadPort(group, parts);
 
   if (kind === "diebank") {
     box(group, 1.55, 1.7, 0.55, mat(0x6b5844, { roughness: 0.48, metalness: 0.28 }), -0.15, 1.15, -0.72);
