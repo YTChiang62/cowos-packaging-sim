@@ -1717,6 +1717,17 @@ body[data-hud="follow"] .park-legend.is-collapsed .legend-body { display: none; 
   cursor: default;
 }
 .stage-chip { font-size: var(--text-xs); padding: 5px 8px; }
+.stage-chip .stage-tool {
+  margin-left: 6px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tool-type {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.tool-type:empty { display: none; }
 
 body[data-hud="overview"] .flow-steps { display: none; }
 body[data-hud="follow"] .flow-steps { display: flex; }

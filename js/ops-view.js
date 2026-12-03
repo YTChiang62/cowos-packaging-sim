@@ -2,6 +2,7 @@
  * Billboard chips for the ops snapshot, plus the small companion-lot meshes.
  * Sprites and these meshes are not walk solids and they are not tool bodies.
  */
+import { toolLabel } from "./tool-label.js";
 import * as THREE from "three";
 import { presentChip } from "./ops.js";
 import { PARKS } from "./route.js";
@@ -154,8 +155,9 @@ export class OpsView {
     this.snapshot = null;
   }
 
-  sync(snapshot, layers, tFn) {
+  sync(snapshot, layers, tFn, lang) {
     this.tFn = tFn || this.tFn;
+    if (lang) this.lang = lang;
     this.layers = layers;
     this.snapshot = snapshot;
     if (!snapshot) {
@@ -214,7 +216,7 @@ export class OpsView {
       const eqLabel = t(`eq_${chip.eq}`);
       reason = reason ? `${eqLabel} · ${reason}` : eqLabel;
     }
-    const title = chip.kind === "bay" ? t(`opsBay_${chip.id}`) : chip.id;
+    const title = chip.kind === "bay" ? t(`opsBay_${chip.id}`) : toolLabel(chip.id, this.lang || "zh-TW");
     return {
       parts,
       rich,

@@ -3,6 +3,7 @@ import { orderLots } from "./dispatch.js";
 import { readCardCollapse, resolveCardCollapsed } from "./card-collapse.js";
 import { t, applyStaticI18n, LANG_LABEL } from "./i18n.js";
 import { fillTermText, findTerms } from "./terms.js";
+import { labelMachineCodes, toolLabel, toolTypeName } from "./tool-label.js";
 import { buildKpiFromSession } from "./kpi.js";
 import { BEATS, STEPS } from "./mes.js";
 import { MODULES, PORTS, STAGES, STATIONS, TOOLS, moduleById, recipeById, stageById } from "./route.js";
@@ -124,7 +125,7 @@ function paintLotFrame(empty) {
 
 function paintVoice(lang, session) {
   const on = session?.voice ? session.voice.enabled !== false : true;
-  const text = session?.voice?.caption || "";
+  const text = labelMachineCodes(session?.voice?.caption || "", lang);
   document.querySelectorAll("[data-voice-toggle]").forEach((btn) => {
     btn.setAttribute("aria-pressed", String(on));
     const label = t(lang, on ? "voiceOn" : "voiceOff");
@@ -166,11 +167,11 @@ export function lotTrackLine(lang, session, selectedLotId, companions) {
   const mate = selectedLotId && selectedLotId !== session.lot.id && Array.isArray(companions)
     ? companions.find((lot) => lot.id === selectedLotId)
     : null;
-  if (mate?.tool) return t(lang, "trackMate", { id: mate.id, tool: mate.tool });
+  if (mate?.tool) return t(lang, "trackMate", { id: mate.id, tool: toolLabel(mate.tool, lang) });
   const step = typeof session.step === "function" ? session.step() : null;
   if (!step?.tool) return t(lang, "trackNone");
   const park = String(step.module || "").toUpperCase();
-  return t(lang, "trackHere", { id: session.lot.id, tool: step.tool, park });
+  return t(lang, "trackHere", { id: session.lot.id, tool: toolLabel(step.tool, lang), park });
 }
 
 function paintProduct(lang, session) {
@@ -235,7 +236,8 @@ export function renderLot(lang, session, snap, els) {
   const modName = mod ? mod.name[langIndex] : "";
   els.lotStep.textContent = `${modName} · ${step.code} ${stageName} · ${stepIndex + 1}/${session.flow.length} ${t(lang, "step_" + step.id)}`;
   const eq = snap.eq?.[step.tool];
-  els.lotTool.textContent = eq ? `${step.tool} · ${t(lang, "eq_" + eq)}` : step.tool;
+  const toolLine = toolLabel(step.tool, lang);
+  els.lotTool.textContent = eq ? `${toolLine} · ${t(lang, "eq_" + eq)}` : toolLine;
   if (els.lotYield) {
     const test = lot.tests?.[lot.tests.length - 1];
     els.lotYield.textContent = test
@@ -302,7 +304,9 @@ export function nextAction(snap, extra = {}) {
 
 function paintNext(lang, session, snap) {
   const action = nextAction(snap, { awaitingTransport: !!session?.awaitingTransport });
-  const text = t(lang, action.key, action.vars || {});
+  const vars = { ...(action.vars || {}) };
+  if (vars.tool) vars.tool = toolLabel(vars.tool, lang);
+  const text = t(lang, action.key, vars);
   for (const id of ["lot-next-action", "walk-next-action"]) {
     const el = document.getElementById(id);
     if (el && el.textContent !== text) el.textContent = text;
@@ -487,7 +491,12 @@ export function renderStages(lang, snap, els, flow = STEPS) {
     btn.type = "button";
     btn.className = "stage-chip";
     btn.dataset.station = step.id;
-    btn.textContent = `${step.code} ${t(lang, "step_" + step.id)}`;
+    btn.replaceChildren();
+    btn.append(`${step.code} ${t(lang, "step_" + step.id)}`);
+    const toolTag = document.createElement("span");
+    toolTag.className = "stage-tool";
+    toolTag.textContent = toolLabel(step.tool, lang);
+    btn.append(toolTag);
     if (index === snap.stepIndex && snap.status !== "DONE") {
       btn.classList.add("is-current");
       focus = btn;
@@ -513,10 +522,10 @@ export function renderHold(lang, session, els) {
     return;
   }
   els.holdLayer.hidden = false;
-  const kicker = t(lang, "holdKicker");
-  const title = t(lang, `hold_${hold.id}_title`);
-  const sym = t(lang, `hold_${hold.id}_sym`);
-  const phaseText = t(lang, hold.phase === "disposition" ? "holdPhaseChoose" : "holdPhaseContain");
+  const kicker = labelMachineCodes(t(lang, "holdKicker"), lang);
+  const title = labelMachineCodes(t(lang, `hold_${hold.id}_title`), lang);
+  const sym = labelMachineCodes(t(lang, `hold_${hold.id}_sym`), lang);
+  const phaseText = labelMachineCodes(t(lang, hold.phase === "disposition" ? "holdPhaseChoose" : "holdPhaseContain"), lang);
   paintTerms(els.holdKicker, kicker, lang, "hold-term-note");
   paintTerms(els.holdTitle, title, lang, "hold-term-note");
   paintTerms(els.holdSym, sym, lang, "hold-term-note");
@@ -579,6 +588,8 @@ export function showTool(lang, session, els, toolId) {
     const carriers = session?.facility?.snapshot?.().carriers || [];
     const atIo = carriers.filter((c) => String(c.location).startsWith("io:"));
     els.toolName.textContent = t(lang, "stockerName");
+    const stockType = document.getElementById("tool-type");
+    if (stockType) stockType.textContent = "";
     setMeta(els.toolGroup, t(lang, "whKicker"));
     setMeta(els.toolRecipe, "");
     if (els.toolParams) els.toolParams.replaceChildren();
@@ -598,7 +609,9 @@ export function showTool(lang, session, els, toolId) {
     });
     return;
   }
-  els.toolName.textContent = toolId;
+  els.toolName.textContent = toolLabel(toolId, lang);
+  const typeLine = document.getElementById("tool-type");
+  if (typeLine) typeLine.textContent = toolTypeName(toolId, lang);
   const onTool = !!(session && session.step().tool === toolId);
   if (step) {
     setMeta(els.toolGroup, t(lang, "bay_" + step.bay));
@@ -642,17 +655,19 @@ export function hideTool(els) {
 
 export function showToast(lang, key, vars) {
   const el = document.getElementById("toast");
-  let text = t(lang, key, vars || {});
+  const toastVars = { ...(vars || {}) };
+  if (toastVars.tool) toastVars.tool = toolLabel(toastVars.tool, lang);
+  let text = t(lang, key, toastVars);
   // If vars.step was a key, translate it
   if (vars?.step && String(vars.step).startsWith("step_")) {
-    text = t(lang, key, { ...vars, step: t(lang, vars.step) });
+    text = t(lang, key, { ...toastVars, step: t(lang, vars.step) });
   }
   if (vars?.reason) {
-    text = t(lang, key, { ...vars, reason: t(lang, "reason_" + vars.reason) });
+    text = t(lang, key, { ...toastVars, reason: t(lang, "reason_" + vars.reason) });
   }
   if (vars?.state) {
     const named = t(lang, "eq_" + vars.state);
-    if (named !== `eq_${vars.state}`) text = t(lang, key, { ...vars, state: named });
+    if (named !== `eq_${vars.state}`) text = t(lang, key, { ...toastVars, state: named });
   }
   el.textContent = text;
   el.hidden = false;
@@ -663,8 +678,9 @@ export function showToast(lang, key, vars) {
 export function showRadio(lang, key) {
   const el = document.getElementById("radio-dock");
   const body = document.getElementById("radio-body");
-  if (body) body.innerHTML = t(lang, key);
-  else el.innerHTML = t(lang, key);
+  const radioText = labelMachineCodes(t(lang, key), lang);
+  if (body) body.textContent = radioText;
+  else el.textContent = radioText;
   el.classList.add("is-on");
 }
 
@@ -676,8 +692,15 @@ function locationText(lang, location) {
   }
   if (loc.startsWith("io:")) return `${t(lang, "loc_io")} ${loc.slice(3)}`;
   if (loc.startsWith("transit:")) return `${t(lang, "loc_transit")} ${loc.slice(8)}`;
-  if (loc.startsWith("port:")) return `${t(lang, "loc_port")} ${loc.slice(5)}`;
-  if (loc.startsWith("tool:")) return `${t(lang, "loc_tool")} ${loc.slice(5)}`;
+  if (loc.startsWith("port:")) {
+    const port = loc.slice(5).split(":")[0];
+    const named = toolTypeName(port, lang) ? toolLabel(port, lang) : loc.slice(5);
+    return `${t(lang, "loc_port")} ${named}`;
+  }
+  if (loc.startsWith("tool:")) {
+    const id = loc.slice(5);
+    return `${t(lang, "loc_tool")} ${toolTypeName(id, lang) ? toolLabel(id, lang) : id}`;
+  }
   if (loc === "stacker") return t(lang, "loc_stacker");
   return loc || "—";
 }
@@ -771,7 +794,7 @@ export function renderFacility(lang, session, snap = null) {
     for (const port of ports) {
       const opt = document.createElement("option");
       opt.value = port;
-      opt.textContent = port;
+      opt.textContent = toolTypeName(port, lang) ? toolLabel(port, lang) : port;
       dst.append(opt);
     }
   }
@@ -806,12 +829,15 @@ export function renderOps(lang, snapshot) {
   const bottleneck = snapshot.bottleneck;
   const vars = { ...bottleneck.adviceVars };
   if (vars.bayKey) vars.bay = t(lang, vars.bayKey);
+  if (vars.tool) vars.tool = toolLabel(vars.tool, lang);
   advice.textContent = t(lang, bottleneck.adviceKey, vars);
   stats.replaceChildren();
   for (const item of (bottleneck.stats || []).slice(0, 2)) {
     const pill = document.createElement("span");
     pill.className = `ops-stat is-${item.tone || "load"}`;
-    pill.textContent = t(lang, item.key, item.vars || {});
+    const itemVars = { ...(item.vars || {}) };
+    if (itemVars.tool) itemVars.tool = toolLabel(itemVars.tool, lang);
+    pill.textContent = t(lang, item.key, itemVars);
     stats.append(pill);
   }
   card.hidden = false;
@@ -897,7 +923,7 @@ export function renderCompanions(lang, companions, selectedId, session = null) {
       btn.setAttribute("aria-pressed", String(selectedId === lot.id));
     }
     const label = document.createElement("span");
-    const name = lot.hero ? t(lang, "companionHero") : `${lot.id} · ${lot.tool}`;
+    const name = lot.hero ? t(lang, "companionHero") : `${lot.id} · ${toolLabel(lot.tool, lang)}`;
     label.textContent = `${index + 1} ${name}`;
     btn.append(label);
     if (session && (lot.hero ? heroId : lot.id)) btn.append(hotButton(lang, lot.hero ? heroId : lot.id, !!lot.hot));
