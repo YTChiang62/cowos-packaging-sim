@@ -44,6 +44,7 @@
     </div>
   </header>
 
+  <div class="side-column" id="side-column">
   <aside class="lot-dock panel is-hud-hidden" id="lot-dock">
     <p class="lot-empty" id="lot-empty" data-i18n="lotEmpty">這條線還沒有開批。</p>
     <div id="lot-body" hidden>
@@ -146,6 +147,26 @@
     <p class="help-hint" data-i18n="helpHint">空白鍵推進 · R 重播 · 流程列是模組 → 工序段 → 工步。參數是公開參考模板的行業典型值，僅供培訓，不是量產配方。這裡不是台積電廠房。</p>
     </div>
   </aside>
+
+  <aside class="park-legend panel" id="park-legend" aria-label="五個製程區">
+    <div class="legend-bar">
+      <div class="kicker" data-i18n="legendKicker">五個製程區</div>
+      <button type="button" class="hud-hide" id="btn-legend-collapse" aria-expanded="true">收起</button>
+    </div>
+    <div class="legend-body" id="legend-body">
+      <p class="legend-crane" id="legend-crane" data-i18n="legendCraneIdle">天車尚未出動</p>
+      <ol id="legend-parks" class="legend-parks">
+        <li class="legend-park"><span class="legend-id">M1</span><span class="legend-name">中介層製備</span><span class="legend-count">10 台</span></li>
+        <li class="legend-park"><span class="legend-id">M2</span><span class="legend-name">晶圓與載板準備</span><span class="legend-count">6 台</span></li>
+        <li class="legend-park"><span class="legend-id">M3</span><span class="legend-name">CoW 鍵合</span><span class="legend-count">4 台</span></li>
+        <li class="legend-park"><span class="legend-id">M4</span><span class="legend-name">oS 組裝</span><span class="legend-count">6 台</span></li>
+        <li class="legend-park"><span class="legend-id">M5</span><span class="legend-name">封測出貨</span><span class="legend-count">8 台</span></li>
+      </ol>
+      <div class="kicker companion-kicker" data-i18n="companionKicker">現場批次</div>
+      <div id="companion-list" class="companion-list"></div>
+    </div>
+  </aside>
+  </div>
 
   <div class="radio-dock panel" id="radio-dock"><div id="radio-body"></div></div>
 
@@ -254,20 +275,6 @@
       </dl>
       <p class="kpi-target" id="kpi-target">—</p>
     </div>
-  </aside>
-
-  <aside class="park-legend panel" id="park-legend" aria-label="五個製程區">
-    <div class="kicker" data-i18n="legendKicker">五個製程區</div>
-    <p class="legend-crane" id="legend-crane" data-i18n="legendCraneIdle">天車尚未出動</p>
-    <ol id="legend-parks" class="legend-parks">
-      <li class="legend-park"><span class="legend-id">M1</span><span class="legend-name">中介層製備</span><span class="legend-count">10 台</span></li>
-      <li class="legend-park"><span class="legend-id">M2</span><span class="legend-name">晶圓與載板準備</span><span class="legend-count">6 台</span></li>
-      <li class="legend-park"><span class="legend-id">M3</span><span class="legend-name">CoW 鍵合</span><span class="legend-count">4 台</span></li>
-      <li class="legend-park"><span class="legend-id">M4</span><span class="legend-name">oS 組裝</span><span class="legend-count">6 台</span></li>
-      <li class="legend-park"><span class="legend-id">M5</span><span class="legend-name">封測出貨</span><span class="legend-count">8 台</span></li>
-    </ol>
-    <div class="kicker companion-kicker" data-i18n="companionKicker">現場批次</div>
-    <div id="companion-list" class="companion-list"></div>
   </aside>
 
   <aside class="ops-card panel" id="ops-card" hidden>

@@ -1,5 +1,6 @@
 import { PRODUCTS, parkSpan } from "./catalog.js";
 import { orderLots } from "./dispatch.js";
+import { readCardCollapse, resolveCardCollapsed } from "./card-collapse.js";
 import { t, applyStaticI18n, LANG_LABEL } from "./i18n.js";
 import { fillTermText, findTerms } from "./terms.js";
 import { buildKpiFromSession } from "./kpi.js";
@@ -66,6 +67,7 @@ export function renderAll(lang, session, els) {
   renderLegend(lang, session);
   if (!session) {
     paintNext(lang, null, null);
+    paintLegendCollapse(lang);
     return;
   }
   const snap = session.snapshot();
@@ -87,6 +89,27 @@ export function renderAll(lang, session, els) {
     assist.hidden = eq !== "ASSIST";
   }
   renderDispatch(lang, session);
+  paintLegendCollapse(lang);
+}
+
+export function paintLegendCollapse(lang, preset, width, storage) {
+  const el = typeof document !== "undefined" ? document.getElementById("park-legend") : null;
+  const btn = typeof document !== "undefined" ? document.getElementById("btn-legend-collapse") : null;
+  if (!el || !btn) return false;
+  const hud = preset || document.body?.dataset?.hud || "overview";
+  const viewWidth = Number.isFinite(width) ? width : (typeof window !== "undefined" ? window.innerWidth : 1200);
+  const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+  const saved = readCardCollapse(store);
+  const collapsed = resolveCardCollapsed(
+    Object.prototype.hasOwnProperty.call(saved, "legend") ? saved.legend : null,
+    "legend",
+    hud,
+    viewWidth,
+  );
+  el.classList.toggle("is-collapsed", collapsed);
+  btn.setAttribute("aria-expanded", String(!collapsed));
+  btn.textContent = t(lang, collapsed ? "legendExpand" : "legendCollapse");
+  return collapsed;
 }
 
 function setBlock(id, on) {

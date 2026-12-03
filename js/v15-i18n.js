@@ -2,6 +2,8 @@
 export const V15_COPY = {
   "zh-TW": {
     camSkip: "跳過",
+    legendCollapse: "收起",
+    legendExpand: "展開",
     trackHere: "{id} 在 {tool} · {park}",
     trackMate: "跟著 {id} · {tool}",
     trackNone: "這批還沒有停靠的機台。",
@@ -23,6 +25,8 @@ export const V15_COPY = {
   },
   "zh-CN": {
     camSkip: "跳过",
+    legendCollapse: "收起",
+    legendExpand: "展开",
     trackHere: "{id} 在 {tool} · {park}",
     trackMate: "跟着 {id} · {tool}",
     trackNone: "这批还没有停靠的机台。",
@@ -44,6 +48,8 @@ export const V15_COPY = {
   },
   en: {
     camSkip: "Skip",
+    legendCollapse: "Hide",
+    legendExpand: "Show",
     trackHere: "{id} is at {tool} · {park}",
     trackMate: "Following {id} · {tool}",
     trackNone: "This lot is not docked at a tool yet.",
