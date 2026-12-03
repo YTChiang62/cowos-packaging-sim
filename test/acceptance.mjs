@@ -90,6 +90,7 @@ import { buildYield, isFinalTest } from "../js/yield.js";
 import { afterActionFigures, buildAfterAction, scenariosForProduct } from "../js/scenario.js";
 import { V11_COPY_KEYS } from "../js/v11-i18n.js";
 import { hasOwnCopy, t } from "../js/i18n.js";
+import { toolLabel, toolPrefix, toolTypeName } from "../js/tool-label.js";
 import {
   LOAD_THRESHOLD,
   OPS_COPY_KEYS,
@@ -2964,6 +2965,41 @@ check(
   check(
     "a stored collapse stays collapsed on a wide overview",
     resolveCardCollapsed(readCardCollapse(store).legend, "legend", "overview", 1400) === true
+  );
+}
+
+{
+  const prefixes = [...new Set(TOOLS.map((tool) => toolPrefix(tool.id)))];
+  check("every machine prefix used on the floor has a type key", prefixes.length >= 28 && prefixes.every((prefix) => prefix));
+  for (const lang of ["zh-TW", "zh-CN", "en"]) {
+    for (const tool of TOOLS) {
+      const name = toolTypeName(tool.id, lang);
+      const label = toolLabel(tool.id, lang);
+      check(
+        `${lang} ${tool.id} shows its code and a type name`,
+        name.length > 0 && label === `${tool.id} · ${name}` && !name.includes(tool.id)
+      );
+    }
+  }
+  check(
+    "CLN-12 is a wet clean tool in all three languages",
+    toolLabel("CLN-12", "zh-TW") === "CLN-12 · 清洗機" &&
+      toolLabel("CLN-12", "zh-CN") === "CLN-12 · 清洗机" &&
+      toolLabel("CLN-12", "en") === "CLN-12 · Wet clean"
+  );
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const uiSrc = readFileSync(new URL("../js/ui.js", import.meta.url), "utf8");
+  const plantSrc = readFileSync(new URL("../js/plant.js", import.meta.url), "utf8");
+  check(
+    "the machine detail title and type line both use the shared label",
+    page.includes('id="tool-name"') && page.includes('id="tool-type"') &&
+      uiSrc.includes("toolLabel(toolId, lang)") && uiSrc.includes("toolTypeName(toolId, lang)")
+  );
+  check(
+    "in-world plates, the lot line, the track line, and narration display use the type name",
+    plantSrc.includes("toolTypeName(id, this.lang)") &&
+      uiSrc.includes("toolLabel(step.tool, lang)") &&
+      uiSrc.includes("labelMachineCodes")
   );
 }
 

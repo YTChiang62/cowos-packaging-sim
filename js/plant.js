@@ -6,6 +6,7 @@ import { motion, smooth, specForMorph, useProfile } from "./morph.js";
 import { Workpiece } from "./product.js";
 import { seedCarriers } from "./warehouse.js";
 import { OUTLINE_MAT, PLAN_MAT, STOW_ANCHOR, buildTool, carrierShell, poseTool } from "./tools.js";
+import { toolTypeName } from "./tool-label.js";
 import { FOLLOW_SKIP_GAP, followMotionPending, followSkipPose, lotBeaconColor } from "./tracking.js";
 import { buildAvatar, poseAvatar, setAvatarRole } from "./avatar.js";
 import { FACILITY_ROOMS, OVERVIEW_CAMERA, PLANT_FLOOR, PLANT_WALLS, RETURN_AIR, WalkController } from "./walk.js";
@@ -384,7 +385,7 @@ export class Plant {
   relabel() {
     for (const [id, rec] of this.tools) {
       const accent = "#" + BAY_ACCENT[rec.bay].toString(16).padStart(6, "0");
-      rec.label.userData.redraw(id, this.tFn("step_" + rec.station.id), accent);
+      rec.label.userData.redraw(id, toolTypeName(id, this.lang), accent);
     }
     this.refreshPlaceTags();
   }
@@ -402,7 +403,7 @@ export class Plant {
       sign.userData.redraw?.(this.tFn(sign.userData.labelKey));
     }
     if (this._opsSnapshot && this.opsView) {
-      this.opsView.sync(this._opsSnapshot, this._opsLayers, this.tFn);
+      this.opsView.sync(this._opsSnapshot, this._opsLayers, this.tFn, this.lang);
     }
   }
 
@@ -693,7 +694,7 @@ export class Plant {
       const station = { ...tool, tool: tool.id };
       const built = buildTool(station);
       const accent = "#" + BAY_ACCENT[tool.bay].toString(16).padStart(6, "0");
-      const label = labelSprite(tool.id, tool.kind, accent);
+      const label = labelSprite(tool.id, toolTypeName(tool.id, "zh-TW"), accent);
       label.scale.set(2.7, 0.68, 1);
       label.position.set(0, 2.35, 0);
       built.group.add(label);
@@ -865,7 +866,7 @@ export class Plant {
   setOps(snapshot, layers) {
     this._opsSnapshot = snapshot || null;
     this._opsLayers = layers || null;
-    if (this.opsView) this.opsView.sync(this._opsSnapshot, this._opsLayers, this.tFn);
+    if (this.opsView) this.opsView.sync(this._opsSnapshot, this._opsLayers, this.tFn, this.lang);
     const mates = snapshot?.companions || [];
     this.companions?.sync(mates, (toolId, slot) => this._companionSpot(toolId, slot));
     if (this.selectedLotId && !mates.some((lot) => lot.id === this.selectedLotId)) {
