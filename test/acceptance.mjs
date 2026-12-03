@@ -80,6 +80,7 @@ import { buildKpi, buildKpiFromSession, shiftTarget } from "../js/kpi.js";
 import { V13_COPY_KEYS } from "../js/v13-i18n.js";
 import { V14_COPY_KEYS } from "../js/v14-i18n.js";
 import { V15_COPY_KEYS } from "../js/v15-i18n.js";
+import { NARROW_WIDTH, readCardCollapse, resolveCardCollapsed, writeCardCollapsed } from "../js/card-collapse.js";
 import { lotTrackLine, nextAction, parkToolCounts, stageMapColumns } from "../js/ui.js";
 import { TERM_MATCH, findTerms } from "../js/terms.js";
 import { FOLLOW_SKIP_GAP, followMotionPending, followSkipPose, lotBeaconColor } from "../js/tracking.js";
@@ -2896,6 +2897,73 @@ check(
   check(
     "crane button labels are still exactly 自動派車 / 手動叫車 / 暫停",
     page.includes(">自動派車</button>") && page.includes(">手動叫車</button>") && page.includes(">暫停</button>")
+  );
+}
+
+{
+  function cssBlock(css, selector) {
+    const at = css.indexOf(selector);
+    if (at < 0) return "";
+    const start = css.indexOf("{", at);
+    let depth = 0;
+    for (let i = start; i < css.length; i += 1) {
+      if (css[i] === "{") depth += 1;
+      else if (css[i] === "}") {
+        depth -= 1;
+        if (depth === 0) return css.slice(start + 1, i);
+      }
+    }
+    return "";
+  }
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/app.css", import.meta.url), "utf8");
+  const columnAt = page.indexOf('id="side-column"');
+  const lotAt = page.indexOf('id="lot-dock"');
+  const legendAt = page.indexOf('id="park-legend"');
+  const radioAt = page.indexOf('id="radio-dock"');
+  check(
+    "the lot ticket and park legend share one stacking column",
+    columnAt > 0 && columnAt < lotAt && lotAt < legendAt && legendAt < radioAt && css.includes(".side-column")
+  );
+  const stack = cssBlock(css, ".side-column > .lot-dock");
+  check(
+    "stacked cards leave absolute positions so they cannot cover each other",
+    stack.includes("position: relative") && stack.includes("top: auto") && stack.includes("max-height: none")
+  );
+  const collapsed = cssBlock(css, ".park-legend.is-collapsed .legend-body");
+  check(
+    "a collapsed park legend hides its body and keeps the title bar",
+    page.includes('id="btn-legend-collapse"') &&
+      page.includes('id="legend-body"') &&
+      page.includes('class="legend-bar"') &&
+      collapsed.includes("display: none") &&
+      !css.includes("bottom: 220px")
+  );
+  check("narrow follow no longer clips the lot ticket to 34% of the screen", !css.includes("max-height: 34%"));
+  for (const lang of ["zh-TW", "zh-CN", "en"]) {
+    check(`${lang} has legend collapse and expand copy`, hasOwnCopy(lang, "legendCollapse") && hasOwnCopy(lang, "legendExpand"));
+  }
+  check("zh-TW collapse label matches the lot ticket hide control", t("zh-TW", "legendCollapse") === "收起" && t("zh-TW", "legendExpand") === "展開");
+  check("zh-CN collapse label is simplified", t("zh-CN", "legendExpand") === "展开");
+  const store = memStore();
+  check(
+    "with no stored choice the legend starts collapsed only for narrow follow",
+    resolveCardCollapsed(null, "legend", "follow", 780) === true &&
+      resolveCardCollapsed(null, "legend", "follow", NARROW_WIDTH) === true &&
+      resolveCardCollapsed(null, "legend", "follow", NARROW_WIDTH + 1) === false &&
+      resolveCardCollapsed(null, "legend", "overview", 390) === false &&
+      resolveCardCollapsed(null, "legend", "walk", 400) === false
+  );
+  writeCardCollapsed("legend", false, store);
+  const saved = readCardCollapse(store);
+  check(
+    "a stored expand wins on a narrow follow screen",
+    saved.legend === false && resolveCardCollapsed(saved.legend, "legend", "follow", 390) === false
+  );
+  writeCardCollapsed("legend", true, store);
+  check(
+    "a stored collapse stays collapsed on a wide overview",
+    resolveCardCollapsed(readCardCollapse(store).legend, "legend", "overview", 1400) === true
   );
 }
 

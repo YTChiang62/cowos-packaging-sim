@@ -1388,7 +1388,7 @@ body.theme-neutral #grain { opacity: 0.035; }
 }
 
 @media (max-width: 760px) {
-  .lot-dock { width: calc(100% - 32px); max-height: 34%; }
+  .lot-dock { width: calc(100% - 32px); }
   .facility-dock { top: auto; bottom: 120px; width: calc(100% - 32px); max-height: 28%; }
   .tool-dock { top: auto; bottom: 130px; right: var(--safe); width: calc(100% - 32px); }
   .cam-dock {
@@ -1630,13 +1630,23 @@ body.theme-dark .catalog-card {
 .walk-chip.is-down .walk-next-action { color: var(--status-down); }
 
 .park-legend {
-  position: fixed;
-  z-index: 4;
-  top: 176px;
-  left: var(--safe);
-  width: 248px;
   padding: 12px 14px 14px;
 }
+.legend-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.legend-bar .kicker { margin: 0; }
+.legend-bar .hud-hide { flex: none; }
+.park-legend.is-collapsed {
+  align-self: flex-start;
+  width: fit-content !important;
+  padding: 6px 8px 6px 12px;
+}
+.park-legend.is-collapsed .legend-body,
+body[data-hud="follow"] .park-legend.is-collapsed .legend-body { display: none; }
 .legend-crane {
   margin: 6px 0 10px;
   font-size: var(--text-sm);
@@ -1721,7 +1731,6 @@ body[data-hud="follow"] .lot-dock {
   width: 360px;
   max-height: calc(100% - 96px);
 }
-body[data-hud="follow"] .park-legend,
 body[data-hud="walk"] .park-legend { display: none !important; }
 body[data-hud="walk"] .walk-chip { display: block; }
 body[data-hud="walk"] .cam-dock #btn-cam-overview,
@@ -1737,11 +1746,6 @@ body.theme-dark #hold-layer { background: rgba(5, 10, 12, 0.62); }
 body.theme-dark #done-layer.overlay { background: rgba(5, 10, 12, 0.72); }
 
 @media (max-width: 1100px) {
-  .park-legend {
-    top: auto;
-    bottom: 220px;
-    width: min(280px, calc(100% - 32px));
-  }
   .stage-rail,
   body[data-hud="follow"] .stage-rail {
     left: 16px;
@@ -1750,4 +1754,50 @@ body.theme-dark #done-layer.overlay { background: rgba(5, 10, 12, 0.72); }
   }
   .flow-map { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   body[data-hud="follow"] .lot-dock { width: 300px; }
+}
+
+/* Lot ticket and park legend share one column so they stack instead of overlapping. */
+.side-column {
+  position: fixed;
+  z-index: 5;
+  top: 176px;
+  left: var(--safe);
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 220px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: none;
+}
+body[data-hud="follow"] .side-column {
+  top: calc(var(--safe) + 64px);
+  max-height: calc(100vh - 180px);
+}
+.side-column > .lot-dock,
+.side-column > .park-legend {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100% !important;
+  max-height: none !important;
+  margin: 0;
+  transform: none !important;
+  pointer-events: auto;
+  flex: 0 0 auto;
+}
+@media (max-width: 900px) {
+  .side-column,
+  body[data-hud="follow"] .side-column {
+    left: 12px;
+    width: min(420px, calc(100vw - 24px));
+    max-height: min(52vh, calc(100vh - 280px));
+  }
+  .side-column { top: 160px; }
+  body[data-hud="follow"] .side-column { top: 68px; }
+  body[data-hud="walk"] .side-column { display: none; }
 }

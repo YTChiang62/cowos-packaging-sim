@@ -9,8 +9,9 @@ import { productById } from "./catalog.js";
 import { STATIONS } from "./route.js";
 import { buildOpsSnapshot, opsInputFromSession, readLayers, selectCompanion, writeLayers } from "./ops.js";
 import { scenariosForProduct } from "./scenario.js";
+import { writeCardCollapsed } from "./card-collapse.js";
 import {
-  bindUI, lotTrackLine, renderAll, renderCatalog, renderCompanions, renderDispatch, renderFacility, renderKpi, renderOps, showTool, hideTool, showToast, showRadio, showDone,
+  bindUI, lotTrackLine, paintLegendCollapse, renderAll, renderCatalog, renderCompanions, renderDispatch, renderFacility, renderKpi, renderOps, showTool, hideTool, showToast, showRadio, showDone,
 } from "./ui.js";
 
 const canvas = document.getElementById("view");
@@ -44,6 +45,10 @@ plant.focusOverview();
 applyStaticI18n(state.lang);
 els.btnLang.textContent = "繁";
 const hud = bindHud(document, localStorage, (key) => t(state.lang, key));
+function syncLegendCollapse() {
+  paintLegendCollapse(state.lang, hud.state.preset, window.innerWidth, localStorage);
+}
+syncLegendCollapse();
 renderCatalog(state.lang, { selectedId: state.productId, scenario: state.scenario });
 syncPresetUi();
 renderAll(state.lang, null, els);
@@ -139,6 +144,7 @@ function applyHudPreset(id) {
     document.getElementById("btn-cam-crane").setAttribute("aria-pressed", "false");
     plant.setFollow("lot");
   }
+  syncLegendCollapse();
 }
 
 function keepScenarioForProduct(productId) {
@@ -412,6 +418,13 @@ document.getElementById("btn-clear-assist")?.addEventListener("click", (e) => {
 });
 document.getElementById("btn-clear-assist-lot")?.addEventListener("click", () => {
   clearCurrentAssist(state.session?.step().tool);
+});
+
+document.getElementById("btn-legend-collapse")?.addEventListener("click", () => {
+  const legend = document.getElementById("park-legend");
+  const next = !legend?.classList.contains("is-collapsed");
+  writeCardCollapsed("legend", next, localStorage);
+  syncLegendCollapse();
 });
 
 document.getElementById("preset-dock").addEventListener("click", (e) => {
@@ -751,7 +764,10 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-window.addEventListener("resize", () => plant.resize());
+window.addEventListener("resize", () => {
+  plant.resize();
+  syncLegendCollapse();
+});
 
 let last = performance.now();
 function loop(now) {
